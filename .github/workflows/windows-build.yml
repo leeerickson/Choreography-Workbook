@@ -8,6 +8,11 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # Code signing turns on by itself once the secrets exist (see docs/WINDOWS-SIGNING.md).
+      # Without them the app is still built, just unsigned.
+      HAS_AZURE_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_SIGNING_ACCOUNT != '' }}
+      HAS_PFX_SIGNING: ${{ secrets.WINDOWS_CERTIFICATE_PFX != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,7 +25,80 @@ jobs:
       - name: Test the app (launches it, saves a .dance file, a PDF and a video)
         run: npm test
         timeout-minutes: 10
-      - run: npm run dist
+
+      - name: Package the app
+        run: npm run pack:win
+      - name: Put the icon and version details into the .exe
+        run: node build/stamp-exe.js
+
+      # 1. Sign the app itself, so the copy inside the installer is signed too.
+      - name: Sign the app (Azure Artifact Signing)
+        if: env.HAS_AZURE_SIGNING == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files: ${{ github.workspace }}\dist\win-unpacked\Choreography Workbook.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Choreography Workbook
+      - name: Sign the app (certificate file)
+        if: env.HAS_AZURE_SIGNING != 'true' && env.HAS_PFX_SIGNING == 'true'
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: ./build/sign-win.ps1 "dist/win-unpacked/Choreography Workbook.exe"
+
+      # 2. Build the installer and the portable .exe from the signed app.
+      - name: Build the installer and the portable app
+        run: npx electron-builder --win --x64 --prepackaged dist/win-unpacked --publish never
+
+      # 3. Sign the two downloads.
+      - name: Sign the downloads (Azure Artifact Signing)
+        if: env.HAS_AZURE_SIGNING == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Choreography Workbook
+      - name: Sign the downloads (certificate file)
+        if: env.HAS_AZURE_SIGNING != 'true' && env.HAS_PFX_SIGNING == 'true'
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: ./build/sign-win.ps1 -Files (Get-ChildItem dist -Filter *.exe).FullName
+
+      - name: Check the signatures
+        id: sig
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist -Filter *.exe) + @(Get-Item "dist/win-unpacked/Choreography Workbook.exe")
+          $signed = $true
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            Write-Host ("{0}: {1} {2}" -f $f.Name, $s.Status, $s.SignerCertificate.Subject)
+            if ($s.Status -ne 'Valid') { $signed = $false }
+          }
+          $wanted = ($env:HAS_AZURE_SIGNING -eq 'true') -or ($env:HAS_PFX_SIGNING -eq 'true')
+          if ($wanted -and -not $signed) { Write-Error 'Signing is set up, but not every file has a valid signature.'; exit 1 }
+          "signed=$($signed.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
       - uses: actions/upload-artifact@v4
         with:
           name: choreography-workbook-windows
@@ -29,7 +107,14 @@ jobs:
       # pushed (for example v0.1.0), otherwise after the version in package.json plus the run number.
       - id: ver
         shell: bash
-        run: echo "tag=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}" >> "$GITHUB_OUTPUT"; echo "pkg=v$(node -p "require('./package.json').version")-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "tag=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}" >> "$GITHUB_OUTPUT"
+          echo "pkg=v$(node -p "require('./package.json').version")-build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.sig.outputs.signed }}" = "true" ]; then
+            echo "note=The app and both downloads are code-signed, so Windows shows the publisher's name when you run them." >> "$GITHUB_OUTPUT"
+          else
+            echo "note=Windows will say \"Windows protected your PC\" because this build isn't code-signed. Click **More info**, then **Run anyway**." >> "$GITHUB_OUTPUT"
+          fi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag || steps.ver.outputs.pkg }}
@@ -43,4 +128,4 @@ jobs:
             - **Choreography-Workbook-Setup-…exe**: installs the app with a Start menu and desktop shortcut, and makes double-clicking a .dance file open it.
             - **Choreography-Workbook-Portable-…exe**: runs without installing.
 
-            Windows will say "Windows protected your PC" because the app isn't code-signed yet. Click **More info**, then **Run anyway**.
+            ${{ steps.ver.outputs.note }}

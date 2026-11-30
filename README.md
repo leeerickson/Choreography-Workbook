@@ -86,7 +86,7 @@ Projects are stored in the app's own folder (`%APPDATA%\Choreography Workbook`).
 
 ## Not done yet
 
-- **Code signing.** Without a signing certificate, Windows SmartScreen shows "Windows protected your PC" the first time someone runs the app. They need to click "More info", then "Run anyway". A certificate costs roughly $100–400 a year.
+- **Code signing.** The Windows build signs the app and both downloads automatically once you add a signing certificate as GitHub secrets: see [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md). Until then Windows SmartScreen shows "Windows protected your PC" the first time someone runs the app; they click "More info", then "Run anyway".
 - **Automatic updates.**
 
 ## Android player (`mobile/`)
