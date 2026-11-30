@@ -1,10 +1,10 @@
 {
   "name": "choreography-workbook",
-  "productName": "Choreography Workbook",
-  "version": "0.5.0",
+  "productName": "Choreographers Workbook",
+  "version": "0.6.0",
   "description": "Build, rehearse, print and share dance choreography. No login; everything stays on your PC.",
   "main": "main.js",
-  "author": "Choreography Workbook",
+  "author": "Choreographers Workbook",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
@@ -28,7 +28,7 @@
   },
   "build": {
     "appId": "app.choreographyworkbook.desktop",
-    "productName": "Choreography Workbook",
+    "productName": "Choreographers Workbook",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -42,7 +42,7 @@
     "fileAssociations": [
       {
         "ext": "dance",
-        "name": "Choreography Workbook share file",
+        "name": "Choreographers Workbook share file",
         "description": "Dance counts, notes and formations",
         "role": "Editor"
       }
@@ -70,13 +70,13 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Choreography Workbook",
-      "artifactName": "Choreography-Workbook-Setup-${version}.${ext}"
+      "shortcutName": "Choreographers Workbook",
+      "artifactName": "Choreographers-Workbook-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Choreography-Workbook-Portable-${version}.${ext}"
+      "artifactName": "Choreographers-Workbook-Portable-${version}.${ext}"
     },
-    "artifactName": "Choreography-Workbook-${version}-win-x64.${ext}",
+    "artifactName": "Choreographers-Workbook-${version}-win-x64.${ext}",
     "mac": {
       "target": [
         {
@@ -97,10 +97,10 @@
       "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
-      "artifactName": "Choreography-Workbook-${version}-mac.${ext}"
+      "artifactName": "Choreographers-Workbook-${version}-mac.${ext}"
     },
     "dmg": {
-      "artifactName": "Choreography-Workbook-${version}-mac.${ext}"
+      "artifactName": "Choreographers-Workbook-${version}-mac.${ext}"
     }
   }
 }

@@ -2,7 +2,7 @@
   "name": "workbook-player",
   "version": "0.4.0",
   "private": true,
-  "description": "Choreography Workbook Player for Android: opens .dance files and plays them.",
+  "description": "Choreographers Workbook Player for Android: opens .dance files and plays them.",
   "scripts": {
     "vendor": "node -e \"require('fs').copyFileSync(require.resolve('jszip/dist/jszip.min.js'),'www/vendor/jszip.min.js')\"",
     "sync": "npm run vendor && npx cap sync android"

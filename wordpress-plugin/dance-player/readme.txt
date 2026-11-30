@@ -8,11 +8,11 @@ Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Play Choreography Workbook .dance files on your site: counts, notes, formations, props and music together, like the Workbook Player app.
+Play Choreographers Workbook .dance files on your site: counts, notes, formations, props and music together, like the Workbook Player app.
 
 == Description ==
 
-Dance Player shows a number made in Choreography Workbook on any page or post. Visitors get the same player as the Workbook Player phone app:
+Dance Player shows a number made in Choreographers Workbook on any page or post. Visitors get the same player as the Workbook Player phone app:
 
 * the big count, section and 8-count, with the note for each 8-count and the next one
 * speed (50–100% without changing the pitch), count-off, loop an 8-count, and repeat sections with a count-in
@@ -34,7 +34,7 @@ Options: `open="no"` hides the "Open a .dance file" button, `width="480"` sets t
 
 `[dance_player]` with no file lets visitors open .dance files from their own device.
 
-To include the music, save the share file in Choreography Workbook with "Everything, including music and video". Only post music and video you have the right to share.
+To include the music, save the share file in Choreographers Workbook with "Everything, including music and video". Only post music and video you have the right to share.
 
 == Changelog ==
 

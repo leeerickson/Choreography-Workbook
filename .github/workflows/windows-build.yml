@@ -42,18 +42,18 @@ jobs:
           endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
           signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
-          files: ${{ github.workspace }}\dist\win-unpacked\Choreography Workbook.exe
+          files: ${{ github.workspace }}\dist\win-unpacked\Choreographers Workbook.exe
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
-          description: Choreography Workbook
+          description: Choreographers Workbook
       - name: Sign the app (certificate file)
         if: env.HAS_AZURE_SIGNING != 'true' && env.HAS_PFX_SIGNING == 'true'
         shell: pwsh
         env:
           PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
           PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: ./build/sign-win.ps1 "dist/win-unpacked/Choreography Workbook.exe"
+        run: ./build/sign-win.ps1 "dist/win-unpacked/Choreographers Workbook.exe"
 
       # 2. Build the installer and the portable .exe from the signed app.
       - name: Build the installer and the portable app
@@ -75,7 +75,7 @@ jobs:
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
-          description: Choreography Workbook
+          description: Choreographers Workbook
       - name: Sign the downloads (certificate file)
         if: env.HAS_AZURE_SIGNING != 'true' && env.HAS_PFX_SIGNING == 'true'
         shell: pwsh
@@ -88,7 +88,7 @@ jobs:
         id: sig
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem dist -Filter *.exe) + @(Get-Item "dist/win-unpacked/Choreography Workbook.exe")
+          $files = @(Get-ChildItem dist -Filter *.exe) + @(Get-Item "dist/win-unpacked/Choreographers Workbook.exe")
           $signed = $true
           foreach ($f in $files) {
             $s = Get-AuthenticodeSignature $f.FullName
@@ -119,13 +119,13 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag || steps.ver.outputs.pkg }}
           target_commitish: ${{ github.sha }}
-          name: Choreography Workbook ${{ steps.ver.outputs.tag || steps.ver.outputs.pkg }} for Windows
+          name: Choreographers Workbook ${{ steps.ver.outputs.tag || steps.ver.outputs.pkg }} for Windows
           prerelease: true
           files: dist/*.exe
           body: |
             **Download one of the files below:**
 
-            - **Choreography-Workbook-Setup-…exe**: installs the app with a Start menu and desktop shortcut, and makes double-clicking a .dance file open it.
-            - **Choreography-Workbook-Portable-…exe**: runs without installing.
+            - **Choreographers-Workbook-Setup-…exe**: installs the app with a Start menu and desktop shortcut, and makes double-clicking a .dance file open it.
+            - **Choreographers-Workbook-Portable-…exe**: runs without installing.
 
             ${{ steps.ver.outputs.note }}

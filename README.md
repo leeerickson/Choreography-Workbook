@@ -1,4 +1,4 @@
-# Choreography Workbook for Windows
+# Choreographers Workbook for Windows
 
 A desktop app for dance teachers, choreographers and dancers to build, rehearse, print and share choreography. There's no account or login, and everything is saved on your PC.
 
@@ -82,7 +82,7 @@ The GitHub workflow in `.github/workflows/windows-build.yml` builds the installe
 | `app/fonts/` | Bundled fonts (SIL Open Font License), so the app works offline |
 | `build/` | Icon and the script that stamps the icon and version details into the `.exe` |
 
-Projects are stored in the app's own folder (`%APPDATA%\Choreography Workbook`). To move to a new PC, use **Back up library** and then **Restore a backup** on the new one.
+Projects are stored in the app's own folder (`%APPDATA%\Choreography Workbook`, the folder name from before the app was renamed). To move to a new PC, use **Back up library** and then **Restore a backup** on the new one.
 
 ## Not done yet
 

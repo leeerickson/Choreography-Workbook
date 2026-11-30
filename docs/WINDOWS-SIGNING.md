@@ -4,7 +4,7 @@ Unsigned, Windows shows **"Windows protected your PC"** the first time someone r
 name as the publisher. The **Windows build** workflow signs automatically as soon as the GitHub secrets below exist.
 Until then it keeps building unsigned copies, so nothing breaks while you set this up.
 
-It signs three things: the app itself (`Choreography Workbook.exe`, before it goes into the installer), the installer
+It signs three things: the app itself (`Choreographers Workbook.exe`, before it goes into the installer), the installer
 and the portable `.exe`. The **Check the signatures** step in the build log lists each file and who signed it.
 
 ## Option A: Azure Artifact Signing (recommended)
@@ -21,7 +21,7 @@ token. Microsoft's guide: [Set up signing integrations](https://learn.microsoft.
 4. **Certificate profile.** When the validation is approved, create a certificate profile of type **Public Trust** and
    note its **name**.
 5. **A login for GitHub.** In *Microsoft Entra ID → App registrations*, register an app (any name, such as
-   "Choreography Workbook signing"). Note its **Application (client) ID** and **Directory (tenant) ID**, then under
+   "Choreographers Workbook signing"). Note its **Application (client) ID** and **Directory (tenant) ID**, then under
    *Certificates & secrets* create a **client secret** and copy its value.
 6. **Permission.** Back in the Artifact Signing account, open *Access control (IAM)* and give that app the role
    **Artifact Signing Certificate Profile Signer** (it may be listed as *Trusted Signing Certificate Profile Signer*).

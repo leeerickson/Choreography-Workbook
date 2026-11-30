@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name:       Dance Player
- * Description:       Show a Choreography Workbook .dance file on any page: the counts, notes, formations, props and music play together, just like the Workbook Player app. Add the Dance Player block, or the [dance_player] shortcode.
+ * Description:       Show a Choreographers Workbook .dance file on any page: the counts, notes, formations, props and music play together, just like the Workbook Player app. Add the Dance Player block, or the [dance_player] shortcode.
  * Version:           0.4.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
- * Author:            Choreography Workbook
+ * Author:            Choreographers Workbook
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       dance-player

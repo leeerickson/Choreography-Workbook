@@ -13,7 +13,7 @@ $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
 try {
   foreach ($f in $Files) {
     Write-Host "Signing $f"
-    & $signtool.FullName sign /f $pfx /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d 'Choreography Workbook' $f
+    & $signtool.FullName sign /f $pfx /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d 'Choreographers Workbook' $f
     if ($LASTEXITCODE -ne 0) { throw "signtool failed on $f" }
   }
 } finally {

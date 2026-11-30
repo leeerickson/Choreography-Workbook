@@ -1,4 +1,4 @@
-// Choreography Workbook: Electron main process.
+// Choreographers Workbook: Electron main process.
 // Owns the window, the menu, file dialogs, printing and the .dance share-file format.
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
@@ -8,6 +8,10 @@ const AdmZip = require('adm-zip');
 const SHARE_EXT = 'dance';
 const FORMAT = 1;
 let win = null;
+
+// The app was called "Choreography Workbook" before 0.6.0. Keep using that data folder so everyone's saved
+// projects, music and videos are still there after the rename. (Tests pass their own --user-data-dir.)
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'Choreography Workbook'));
 let pendingOpen = null; // a .dance path passed on the command line before the page was ready
 
 /* ---------- single instance + file association ---------- */
@@ -36,7 +40,7 @@ if (!app.requestSingleInstanceLock()) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 900, minWidth: 900, minHeight: 640,
-    title: 'Choreography Workbook',
+    title: 'Choreographers Workbook',
     backgroundColor: '#EDF0F5',
     show: false,
     autoHideMenuBar: false,
@@ -89,7 +93,7 @@ function buildMenu() {
     { label: 'Help', submenu: [
       { label: 'Keyboard shortcuts', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Keyboard shortcuts', message: 'Keyboard shortcuts',
           detail: 'Space: play or pause\n← →: back or forward one 8-count\nL: loop this 8-count\nM: mirror video\nCtrl+N: new project\nCtrl+O: open share file\nCtrl+S: save share file\nCtrl+P: print' }) },
-      { label: 'About Choreography Workbook', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About', message: `Choreography Workbook ${app.getVersion()}`,
+      { label: 'About Choreographers Workbook', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About', message: `Choreographers Workbook ${app.getVersion()}`,
           detail: 'Build, rehearse, print and share choreography. No account needed: your projects stay on this PC.' }) }
     ]}
   ];
@@ -109,10 +113,10 @@ const friendly = err => (err && err.message) ? err.message : String(err);
 function readShare(filePath) {
   const zip = new AdmZip(filePath);
   const entry = zip.getEntry('project.json');
-  if (!entry) throw new Error("This file wasn't made by Choreography Workbook (no project.json inside).");
+  if (!entry) throw new Error("This file wasn't made by Choreographers Workbook (no project.json inside).");
   const data = JSON.parse(entry.getData().toString('utf8'));
-  if (data.app !== 'choreo-workbook' || !data.project) throw new Error("This file wasn't made by Choreography Workbook.");
-  if ((data.format || 1) > FORMAT) throw new Error('This file was made by a newer version of Choreography Workbook. Update the app to open it.');
+  if (data.app !== 'choreo-workbook' || !data.project) throw new Error("This file wasn't made by Choreographers Workbook.");
+  if ((data.format || 1) > FORMAT) throw new Error('This file was made by a newer version of Choreographers Workbook. Update the app to open it.');
   const media = {};
   zip.getEntries().forEach(e => {
     const m = /^media\/(audio|video)\.([a-z0-9]+)$/i.exec(e.entryName);
@@ -125,7 +129,7 @@ ipcMain.handle('share:save', async (_e, { title, data, media }) => {
   const res = await dialog.showSaveDialog(win, {
     title: 'Save share file',
     defaultPath: path.join(app.getPath('documents'), safeName(title) + '.' + SHARE_EXT),
-    filters: [{ name: 'Choreography Workbook share file', extensions: [SHARE_EXT] }]
+    filters: [{ name: 'Choreographers Workbook share file', extensions: [SHARE_EXT] }]
   });
   if (res.canceled || !res.filePath) return { ok: false, canceled: true };
   try {
@@ -143,7 +147,7 @@ ipcMain.handle('share:save', async (_e, { title, data, media }) => {
 ipcMain.handle('share:open', async () => {
   const res = await dialog.showOpenDialog(win, {
     title: 'Open share file', properties: ['openFile'],
-    filters: [{ name: 'Choreography Workbook share file', extensions: [SHARE_EXT] }, { name: 'All files', extensions: ['*'] }]
+    filters: [{ name: 'Choreographers Workbook share file', extensions: [SHARE_EXT] }, { name: 'All files', extensions: ['*'] }]
   });
   if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
   try { return { ok: true, ...readShare(res.filePaths[0]) }; }
@@ -185,8 +189,8 @@ ipcMain.handle('backup:save', async (_e, { data, media }) => {
   const day = new Date().toISOString().slice(0, 10);
   const res = await dialog.showSaveDialog(win, {
     title: 'Back up your library',
-    defaultPath: path.join(app.getPath('documents'), `Choreography Workbook backup ${day}.${LIB_EXT}`),
-    filters: [{ name: 'Choreography Workbook library backup', extensions: [LIB_EXT] }]
+    defaultPath: path.join(app.getPath('documents'), `Choreographers Workbook backup ${day}.${LIB_EXT}`),
+    filters: [{ name: 'Choreographers Workbook library backup', extensions: [LIB_EXT] }]
   });
   if (res.canceled || !res.filePath) return { ok: false, canceled: true };
   try {
@@ -203,15 +207,15 @@ ipcMain.handle('backup:save', async (_e, { data, media }) => {
 ipcMain.handle('backup:open', async () => {
   const res = await dialog.showOpenDialog(win, {
     title: 'Restore a library backup', properties: ['openFile'],
-    filters: [{ name: 'Choreography Workbook library backup', extensions: [LIB_EXT] }, { name: 'All files', extensions: ['*'] }]
+    filters: [{ name: 'Choreographers Workbook library backup', extensions: [LIB_EXT] }, { name: 'All files', extensions: ['*'] }]
   });
   if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
   try {
     const zip = new AdmZip(res.filePaths[0]), entry = zip.getEntry('library.json');
-    if (!entry) throw new Error("This isn't a Choreography Workbook library backup.");
+    if (!entry) throw new Error("This isn't a Choreographers Workbook library backup.");
     const data = JSON.parse(entry.getData().toString('utf8'));
-    if (data.app !== 'choreo-workbook' || data.kind !== 'library' || !Array.isArray(data.projects)) throw new Error("This isn't a Choreography Workbook library backup.");
-    if ((data.format || 1) > FORMAT) throw new Error('This backup was made by a newer version of Choreography Workbook. Update the app to restore it.');
+    if (data.app !== 'choreo-workbook' || data.kind !== 'library' || !Array.isArray(data.projects)) throw new Error("This isn't a Choreographers Workbook library backup.");
+    if ((data.format || 1) > FORMAT) throw new Error('This backup was made by a newer version of Choreographers Workbook. Update the app to restore it.');
     const media = [];
     zip.getEntries().forEach(e => {
       const m = /^media\/([\w.-]+)\/(audio|video)\.([a-z0-9]+)$/i.exec(e.entryName);

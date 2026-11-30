@@ -33,18 +33,18 @@ jobs:
         with:
           tag_name: mac-v${{ steps.ver.outputs.v }}-build${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Choreography Workbook ${{ steps.ver.outputs.v }} for Mac (build ${{ github.run_number }})
+          name: Choreographers Workbook ${{ steps.ver.outputs.v }} for Mac (build ${{ github.run_number }})
           prerelease: true
           make_latest: false
           files: dist/*.dmg
           body: |
-            **Choreography Workbook for Mac** (works on Apple silicon and Intel Macs).
+            **Choreographers Workbook for Mac** (works on Apple silicon and Intel Macs).
 
-            **To install:** download **Choreography-Workbook-…-mac.dmg** below, open it, and drag the app into Applications.
+            **To install:** download **Choreographers-Workbook-…-mac.dmg** below, open it, and drag the app into Applications.
 
             **The first time you open it**, macOS will say it can't check the app for malware, because it isn't signed with an Apple Developer ID yet:
             1. Click **Done** (or **OK**).
-            2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Choreography Workbook.
+            2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Choreographers Workbook.
             3. Confirm with **Open Anyway** and your Mac password. After that it opens normally.
 
             Test build, not yet signed or notarised by Apple.
