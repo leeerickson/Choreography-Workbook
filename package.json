@@ -1,7 +1,7 @@
 {
   "name": "choreography-workbook",
   "productName": "Choreographers Workbook",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Build, rehearse, print and share dance choreography. No login; everything stays on your PC.",
   "main": "main.js",
   "updates": { "github": "leeerickson/Choreography-Workbook", "tagPrefix": { "win32": "v", "darwin": "mac-v" } },
@@ -13,7 +13,7 @@
     "pack:win": "electron-builder --win --x64 --dir --publish never",
     "dist": "npm run pack:win && node build/stamp-exe.js && electron-builder --win --x64 --prepackaged dist/win-unpacked --publish never",
     "test": "node test/smoke.js && node test/update-test.js",
-    "sync-core": "node -e \"['stagecore.js','songcore.js'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
+    "sync-core": "node -e \"['stagecore.js','songcore.js','theme.css'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
     "dist:portable": "npm run pack:win && node build/stamp-exe.js && electron-builder --win portable zip --x64 --prepackaged dist/win-unpacked --publish never",
     "dist:mac": "electron-builder --mac --publish never"
   },

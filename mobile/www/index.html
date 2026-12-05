@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#191E33">
+<meta name="theme-color" content="#1C1D33">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self'; connect-src 'self' blob: data: https:">
 <title>Workbook Player</title>
 <style>
@@ -206,6 +206,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .banner{display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; background:var(--warn-bg); margin-bottom:12px; font-size:14px}
 .foot{color:var(--muted); font-size:12.5px; margin-top:8px}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 
@@ -213,7 +214,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <section id="libView">
   <header class="top">
     <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-    <span class="top-title">Workbook Player</span>
+    <span class="top-title">Workbook <span class="hl">Player</span><span class="si-by">by Streaming Idiot</span></span>
   </header>
   <div class="hero">
     <h1>Your numbers</h1>

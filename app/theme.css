@@ -1,0 +1,124 @@
+/* Streaming Idiot plugin look, shared by the desktop app (app/theme.css) and the phone app and WordPress player
+   (mobile/www/theme.css; copied by `npm run sync-core`). Matches the Streaming Idiot VST plugins: a deep navy to
+   plum background, glassy navy panels with soft light rims, gold-to-orange accents and pill switches.
+   It loads after each app's own styles and only changes their look, never their layout. */
+:root:root:root{
+  --si-bg1:#1C1D33; --si-bg2:#2A2440; --si-bg3:#3C2C38;
+  --si-glass:rgba(34,35,58,.86); --si-glass2:rgba(23,24,41,.92); --si-rim:rgba(178,176,214,.30); --si-rim2:rgba(255,255,255,.07);
+  --si-well:#15162A; --si-gold:#F6BE3E; --si-orange:#F0883A; --si-grad:linear-gradient(90deg, #F7C545, #F0883A);
+  --bg:#1F2036; --surface:#25263E; --surface-2:#30314E; --ink:#F2F1F8; --muted:#A9A8C6; --line:rgba(255,255,255,.13);
+  --accent:#F5B335; --accent-ink:#1B1C2E; --warn:#FF7A8C; --warn-bg:rgba(255,122,140,.14); --ok:#6FD58E;
+  --stage:#17182B; --stage-ink:#F3F2FA; --stage-muted:#A3A2C2;
+  --floor:#1E1F35; --floor-line:#35375A; --floor-ink:#ECEBF6; --floor-muted:#9A99BC;
+  --tape-1:#F6BE3E; --tape-2:#F0883A; --tape-3:#5FC8D8; --tape-4:#7AD08B; --tape-5:#E86A9A; --tape-6:#A88BF7;
+  color-scheme:dark;
+}
+html{background:var(--si-bg1)}
+body{background:
+  radial-gradient(1200px 700px at 8% -10%, rgba(76,78,130,.35), transparent 60%),
+  radial-gradient(900px 700px at 105% 110%, rgba(150,96,70,.32), transparent 60%),
+  linear-gradient(160deg, var(--si-bg1) 0%, var(--si-bg2) 55%, var(--si-bg3) 100%) fixed;
+  color:var(--ink); min-height:100vh}
+
+/* glass panels with a light rim and a soft diagonal sheen */
+.panel,.card,.repeatbar,.floor-wrap,.floor,.stage,.timeline,.notecard{
+  background:linear-gradient(160deg, var(--si-glass), var(--si-glass2)); border:1.5px solid var(--si-rim);
+  box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 10px 28px rgba(6,6,18,.45), inset 0 1px 0 var(--si-rim2); border-radius:18px}
+.panel,.card,.floor-wrap,.stage{position:relative; overflow:hidden}
+.panel::after,.card::after,.floor-wrap::after,.stage::after{content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:linear-gradient(115deg, transparent 0 42%, rgba(255,255,255,.035) 42% 52%, transparent 52%)}
+.stage{background:radial-gradient(120% 120% at 30% 20%, #23243F, #14152A)}
+.floor-wrap,.floor{background:linear-gradient(170deg, #1E1F36, #15162A)}
+.card:hover{border-color:rgba(246,190,62,.45)}
+.timeline{border-radius:14px; background:#1A1B30}
+
+/* phone: bottom sheets, the editing toolbar, the export sheet */
+.sheet-back{background:rgba(8,8,20,.6)}
+.sheet-back .sheet{background:linear-gradient(170deg, #26274A, #191A30); border:1.5px solid var(--si-rim); border-bottom:none; box-shadow:0 -10px 30px rgba(0,0,0,.45)}
+.sheet-back .sheet-head{background:#25264A}
+.editbar{background:rgba(22,23,40,.94); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-top:1.5px solid var(--si-rim)}
+.editbar button{color:var(--ink)} .editbar button span{color:var(--muted)}
+.sitem,.wl button{background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.12)}
+.estrip button.on{border-color:var(--si-gold); box-shadow:inset 0 0 0 1px var(--si-gold), 0 0 12px rgba(246,190,62,.25)}
+.xbar{background:var(--si-well)} .xbar i{background:var(--si-grad)}
+.note-edit{background:var(--si-well); border-color:rgba(246,190,62,.45)}
+
+/* type */
+h1,h2,.lib-head h1,.floor-title,.brand-name{color:var(--ink)}
+.label,h2{color:var(--muted)}
+.panel-head h2,.card-head h2{color:#D9D7EC}
+.muted{color:var(--muted)}
+
+/* buttons */
+.btn{background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); color:var(--ink); border-radius:12px; transition:border-color .15s, background .15s}
+.btn:hover{border-color:rgba(246,190,62,.55); background:rgba(255,255,255,.09)}
+.btn.primary,.play,.loopchip{background:var(--si-grad); color:var(--accent-ink); border-color:transparent; box-shadow:0 4px 14px rgba(240,136,58,.28); font-weight:650}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn[aria-pressed="true"]{background:var(--si-grad); color:var(--accent-ink); border-color:transparent}
+.btn.danger{color:var(--warn)}
+.icon-btn,.back{background:radial-gradient(circle at 35% 30%, #3A3B5E, #1D1E34); border:1.5px solid var(--si-rim); color:var(--ink); box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.play{box-shadow:0 0 0 4px rgba(246,190,62,.16), 0 6px 18px rgba(240,136,58,.35)}
+.x{color:var(--muted)}
+
+/* fields: dark wells; drop-downs as pills like the preset menu */
+input[type="text"],input[type="number"],textarea,select,.ptitle:hover,.ptitle:focus,.sitem input[type="number"]{
+  background:var(--si-well); border:1px solid rgba(255,255,255,.14); color:var(--ink); border-radius:10px}
+select{border-radius:999px; padding-right:30px; -webkit-appearance:none; appearance:none;
+  background:var(--si-well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F6BE3E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center}
+select option{background:#1F2036; color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#7F7EA0}
+:focus-visible{outline:2px solid var(--si-gold); outline-offset:2px}
+
+/* checkboxes become pill switches like "Tempo Sync" */
+input[type="checkbox"]{-webkit-appearance:none; appearance:none; flex:0 0 auto; width:36px; height:20px; border-radius:999px; margin:0; cursor:pointer; position:relative; vertical-align:middle;
+  background:#34355A; border:1px solid rgba(255,255,255,.14); box-shadow:inset 0 1px 3px rgba(0,0,0,.5); transition:background .15s}
+input[type="checkbox"]::before{content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; transition:left .15s;
+  background:repeating-linear-gradient(90deg, #C9C8DA 0 1px, #F4F3FA 1px 3px); box-shadow:0 1px 3px rgba(0,0,0,.45)}
+input[type="checkbox"]:checked{background:var(--si-grad); border-color:transparent}
+input[type="checkbox"]:checked::before{left:18px}
+input[type="radio"]{accent-color:var(--si-gold)}
+
+/* segmented speed control and tabs */
+.seg{background:var(--si-well); border:1px solid rgba(255,255,255,.12); border-radius:999px; overflow:hidden}
+.seg label{border-left-color:rgba(255,255,255,.08); color:var(--muted)}
+.seg input:checked + label{background:var(--si-grad); color:var(--accent-ink); font-weight:700}
+.tabs{border-bottom-color:rgba(255,255,255,.1)}
+.tab{color:var(--muted)}
+.tab[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--si-gold); text-shadow:0 0 18px rgba(246,190,62,.35)}
+.view-toggle{border-color:rgba(255,255,255,.14); border-radius:999px; background:var(--si-well)}
+.view-toggle button[aria-pressed="true"]{background:var(--si-grad); color:var(--accent-ink); font-weight:650}
+
+/* banners, chips, toasts */
+.banner{background:linear-gradient(90deg, rgba(246,190,62,.16), rgba(240,136,58,.10)); border:1px solid rgba(246,190,62,.35); color:var(--ink)}
+.chiptag{background:rgba(255,255,255,.08); color:var(--muted)}
+.chiptag.warn,.tag{background:var(--warn-bg); color:var(--warn)}
+.toast{background:#2C2D4A; color:var(--ink); border:1px solid var(--si-rim); box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.pill{background:rgba(255,255,255,.08); color:var(--muted)} .pill.warn{background:var(--warn-bg); color:var(--warn)}
+
+/* the big count glows like the plugin's display */
+.cd-count{color:#FFF; text-shadow:0 0 28px rgba(246,190,62,.25)}
+.cd-beats i.on{box-shadow:0 0 10px var(--cur-tape, var(--si-gold))}
+.countoff{color:var(--si-gold); text-shadow:0 0 40px rgba(246,190,62,.45)}
+
+/* the logo: an orange tile with the tape marks and speed lines, and "by Streaming Idiot" */
+.brand-mark{position:relative; width:46px; height:46px; border-radius:12px; display:grid; align-content:center; justify-items:center; gap:4px; flex:0 0 auto;
+  background:linear-gradient(145deg, #F9C14B, #F07C35 70%, #E8603A); box-shadow:0 6px 16px rgba(240,124,53,.35), inset 0 1px 0 rgba(255,255,255,.45)}
+.brand-mark::before{content:""; position:absolute; right:100%; top:13px; width:18px; height:20px; margin-right:4px; border-radius:2px;
+  background:repeating-linear-gradient(180deg, rgba(246,190,62,.65) 0 3px, transparent 3px 8px); -webkit-mask:linear-gradient(90deg, transparent, #000); mask:linear-gradient(90deg, transparent, #000)}
+.brand-mark span{width:24px!important; height:5px!important; border-radius:2px!important; margin:0!important; background:#fff!important; opacity:.95}
+.brand-mark span:nth-child(2){margin-left:6px!important; opacity:.8}
+.brand-mark span:nth-child(3){opacity:.65}
+.brand-name,#libView .top-title{font-family:var(--f-display); font-stretch:118%; font-weight:850; letter-spacing:.02em; text-transform:uppercase}
+.brand-name .hl,#libView .top-title .hl{background:var(--si-grad); -webkit-background-clip:text; background-clip:text; color:transparent}
+.si-by{display:block; font:700 9.5px var(--f-body); letter-spacing:.22em; text-transform:uppercase; color:#B9B7D6; margin-top:2px}
+.brand{padding-left:22px}
+
+/* scrollbars */
+*{scrollbar-color:#4A4B70 transparent}
+::-webkit-scrollbar{width:10px; height:10px} ::-webkit-scrollbar-thumb{background:#3E3F62; border-radius:8px; border:2px solid transparent; background-clip:padding-box}
+
+/* small fixes: room for the logo's speed lines; drop-down arrows inside phone panels; the song title reads as text */
+#libView .top{padding-left:22px}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F6BE3E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")!important; background-repeat:no-repeat!important; background-position:right 12px center!important; padding-right:30px!important}
+.ptitle{background:transparent; border-color:transparent}
+.ptitle:hover,.ptitle:focus{background:var(--si-well); border-color:rgba(255,255,255,.14)}
