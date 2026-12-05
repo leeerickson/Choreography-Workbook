@@ -69,6 +69,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .toast{position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:9px 14px; border-radius:10px; font-size:13px; z-index:50; max-width:calc(100% - 32px)}
 
 /* Library */
+.upd-banner{margin:0 0 14px}
+.upd-banner #updText{flex:1; min-width:200px}
 .lib-tools{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 14px}
 .lib-tools .spacer{flex:1}
 .card.dragging{opacity:.4}
@@ -302,6 +304,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
   </button>
 </header>
 
+<div class="banner upd-banner" id="updBanner" hidden><span id="updText"></span><span class="inline" id="updActs"></span><button class="x" id="updClose" type="button" aria-label="Hide">✕</button></div>
+
 <!-- LIBRARY -->
 <section id="libView">
   <div class="lib-head">
@@ -324,6 +328,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
   <div class="cards" id="cards"></div>
   <p class="muted" id="storageNote" style="margin-top:14px"></p>
   <label class="inline muted"><input type="checkbox" id="remindChk" checked> Remind me to back up my library every week</label>
+  <div class="inline muted" style="margin-top:6px"><label class="inline"><input type="checkbox" id="updChk" checked> Check for new versions automatically</label><button class="btn small" id="updNow" type="button">Check now</button><span id="updMsg"></span></div>
 </section>
 
 <!-- PROJECT -->
@@ -2130,6 +2135,52 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape'){ UI.sel = null; UI.hl = null; UI.selProp = null; if (UI.tab === 'forms'){ renderDancers(); renderProps(true); } needDraw = true; }
 });
 
+/* ================= updates =================
+   Like the Recital Show Player: a newer build on GitHub is offered in a banner (never while music is playing).
+   Download, then Install; Install saves your work, closes the app and runs the installer. */
+const upd = {checking:false};
+async function checkUpdates(byHand){
+  if (upd.checking || !window.workbook.updateCheck) return; upd.checking = true;
+  try {
+    const r = await window.workbook.updateCheck();
+    $('updMsg').textContent = !r.ok ? r.error : r.available ? `Version ${r.version} (build ${r.build}) is available.` : `You have the newest version${r.current ? ` (${r.current})` : ''}.`;
+    if (r.ok && r.available && (byHand || aud.paused)) offerUpdate(r);
+    else if (byHand) toast(r.ok ? `You have the newest version${r.current ? ` (${r.current})` : ''}.` : r.error);
+  } catch(e){ $('updMsg').textContent = String(e.message || e); }
+  finally { upd.checking = false; }
+}
+function updBanner(text, acts){
+  $('updText').textContent = text; const box = $('updActs'); box.innerHTML = '';
+  (acts || []).forEach(([label, fn, primary]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small' + (primary ? ' primary' : ''); b.textContent = label; b.addEventListener('click', fn); box.appendChild(b); });
+  $('updBanner').hidden = false;
+}
+function offerUpdate(r){
+  const acts = []; if (r.canDownload) acts.push(['Download', downloadUpdate, true]); acts.push(["What's new", () => window.workbook.updatePage()]);
+  updBanner(`A new version of Choreographers Workbook is out: ${r.version} (build ${r.build}). You have ${r.current}.`, acts);
+}
+async function downloadUpdate(){
+  updBanner('Downloading the new version…');
+  const r = await window.workbook.updateDownload();
+  if (!r.ok){ updBanner(`The download didn't finish: ${r.error}`, [['Try again', downloadUpdate, true]]); return; }
+  updBanner(r.portable ? 'The new version is downloaded. Show it to find the new file, and use it from now on.'
+    : navigator.platform.startsWith('Mac') ? 'The new version is downloaded. Install opens it: drag the app into Applications.' : 'The new version is downloaded. Install saves your work, closes Choreographers Workbook and runs the installer.',
+    [[r.portable ? 'Show the file' : 'Install', installUpdate, true]]);
+}
+async function installUpdate(){
+  stopAll(); if (cur) await putProject(cur);
+  const r = await window.workbook.updateInstall();
+  if (!r.ok) toast(`Couldn't install: ${r.error}`);
+}
+if (window.workbook.onUpdateProgress) window.workbook.onUpdateProgress(p => { if (p) $('updText').textContent = `Downloading the new version… ${Math.round(p*100)}%`; });
+$('updClose').addEventListener('click', () => { $('updBanner').hidden = true; });
+$('updNow').addEventListener('click', () => checkUpdates(true));
+$('updChk').addEventListener('change', e => setMeta('updOn', e.target.checked));
+(async () => {
+  const delay = +(new URLSearchParams(location.search).get('upd') || 20000);
+  setTimeout(async () => { $('updChk').checked = await getMeta('updOn', true); if ($('updChk').checked) checkUpdates(false); }, delay);
+  setInterval(async () => { if (await getMeta('updOn', true)) checkUpdates(false); }, 6*3600*1000);
+})();
+
 /* ================= start ================= */
 (async () => {
   readColors();
@@ -2147,6 +2198,7 @@ document.addEventListener('keydown', e => {
     if (name === 'new') $('newFile').click();
     else if (name === 'open') importShare(await window.workbook.openShare());
     else if (name === 'library'){ if (cur) closeProject(); }
+    else if (name === 'updates') checkUpdates(true);
     else if (!cur) toast('Open a project first.');
     else if (name === 'share'){ setTab('share'); $('makeShare').click(); }
     else if (name === 'print'){ setTab('share'); $('printBtn').click(); }

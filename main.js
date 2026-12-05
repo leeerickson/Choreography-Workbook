@@ -1,6 +1,6 @@
 // Choreographers Workbook: Electron main process.
 // Owns the window, the menu, file dialogs, printing and the .dance share-file format.
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const AdmZip = require('adm-zip');
@@ -53,7 +53,8 @@ function createWindow() {
     }
   });
   win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  // Tests shorten the wait before the first update check with CW_UPDATE_DELAY (milliseconds).
+  win.loadFile(path.join(__dirname, 'app', 'index.html'), process.env.CW_UPDATE_DELAY ? { query: { upd: process.env.CW_UPDATE_DELAY } } : undefined);
   // Links to websites open in the user's browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
@@ -93,7 +94,9 @@ function buildMenu() {
     { label: 'Help', submenu: [
       { label: 'Keyboard shortcuts', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Keyboard shortcuts', message: 'Keyboard shortcuts',
           detail: 'Space: play or pause\n← →: back or forward one 8-count\nL: loop this 8-count\nM: mirror video\nCtrl+N: new project\nCtrl+O: open share file\nCtrl+S: save share file\nCtrl+P: print' }) },
-      { label: 'About Choreographers Workbook', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About', message: `Choreographers Workbook ${app.getVersion()}`,
+      { label: 'Check for updates…', click: cmd('updates') },
+      { type: 'separator' },
+      { label: 'About Choreographers Workbook', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About', message: `Choreographers Workbook ${versionText()}`,
           detail: 'Build, rehearse, print and share choreography. No account needed: your projects stay on this PC.' }) }
     ]}
   ];
@@ -224,6 +227,80 @@ ipcMain.handle('backup:open', async () => {
     return { ok: true, fileName: path.basename(res.filePaths[0]), data, media };
   } catch (err) { return { ok: false, error: friendly(err) }; }
 });
+
+/* ---------- updates ----------
+   Like the Recital Show Player: looks at the GitHub releases for a newer build of this app for this computer
+   (Windows: v<version>-build<n>, Mac: mac-v<version>-build<n>), downloads it when asked, and opens it when asked.
+   The build machine writes app/build-info.json with the build number. */
+const UPD = (() => { try { return require('./package.json').updates || {}; } catch (_) { return {}; } })();
+let buildInfo = null;
+function versionText() {
+  if (buildInfo === null) { try { buildInfo = JSON.parse(fs.readFileSync(path.join(__dirname, 'app', 'build-info.json'), 'utf8')); } catch (_) { buildInfo = {}; } }
+  return `${app.getVersion()}${buildInfo.build ? ` (build ${buildInfo.build})` : ''}`;
+}
+const verNum = v => String(v || '').split('.').map(n => +n || 0).reduce((a, n) => a * 1000 + n, 0);
+const isPortable = () => !!process.env.PORTABLE_EXECUTABLE_FILE;
+const update = { found: null, file: '', downloading: false };
+ipcMain.handle('update:check', async () => {
+  const prefix = process.env.CW_UPDATE_PREFIX /* tests on Linux */ || (UPD.tagPrefix || {})[process.platform];
+  if (!UPD.github || !prefix) return { ok: false, error: 'Updates are checked on Windows and Mac.' };
+  versionText();
+  const mine = { v: verNum(app.getVersion()), b: +(buildInfo.build || 0) };
+  try {
+    const res = await net.fetch(process.env.CW_UPDATE_URL /* the test's stand-in */ || `https://api.github.com/repos/${UPD.github}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Choreographers-Workbook' } });
+    if (res.status === 404 || res.status === 401) return { ok: false, error: "The releases page is private, so this computer can't see new versions." };
+    if (res.status === 403 || res.status === 429) return { ok: false, error: 'GitHub is limiting checks right now; it tries again later.' };
+    if (!res.ok) return { ok: false, error: `GitHub answered ${res.status}.` };
+    const list = await res.json();
+    const pick = process.platform === 'darwin' ? /\.dmg$/i : isPortable() ? /Portable.*\.exe$/i : /Setup.*\.exe$/i;
+    const tagRe = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([\\d.]+)-build(\\d+)$`);
+    let best = null;
+    for (const r of Array.isArray(list) ? list : []) {
+      const m = tagRe.exec(r.tag_name || ''); if (!m || r.draft) continue;
+      const cand = { v: verNum(m[1]), b: +m[2], version: m[1], build: +m[2], page: r.html_url, asset: (r.assets || []).find(a => pick.test(a.name)) };
+      if (!best || cand.v > best.v || (cand.v === best.v && cand.b > best.b)) best = cand;
+    }
+    if (!best) return { ok: true, available: false, current: versionText() };
+    const newer = best.v > mine.v || (best.v === mine.v && mine.b > 0 && best.b > mine.b);
+    update.found = newer ? best : null;
+    return { ok: true, available: newer, version: best.version, build: best.build, page: best.page, canDownload: !!(newer && best.asset), current: versionText(), portable: isPortable() };
+  } catch (err) { return { ok: false, error: `Couldn't reach GitHub (${friendly(err)}).` }; }
+});
+ipcMain.handle('update:download', async () => {
+  const f = update.found; if (!f || !f.asset) return { ok: false, error: 'There is nothing to download.' };
+  if (update.downloading) return { ok: false, error: 'Already downloading.' };
+  update.downloading = true;
+  const dir = process.env.CW_UPDATE_DIR || app.getPath('downloads'), file = path.join(dir, f.asset.name.replace(/[\\/:*?"<>|]+/g, '_'));
+  try {
+    const res = await net.fetch(f.asset.browser_download_url, { headers: { 'User-Agent': 'Choreographers-Workbook' } });
+    if (!res.ok || !res.body) throw new Error(`download failed (${res.status})`);
+    const total = +res.headers.get('content-length') || f.asset.size || 0;
+    const tmp = file + '.part', out = fs.createWriteStream(tmp);
+    let got = 0, last = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      got += value.length; if (!out.write(Buffer.from(value))) await new Promise(r => out.once('drain', r));
+      if (Date.now() - last > 300 && win && !win.isDestroyed()) { last = Date.now(); win.webContents.send('update:progress', total ? got / total : 0); }
+    }
+    await new Promise((r, j) => { out.on('error', j); out.end(r); });
+    if (total && got !== total) throw new Error('the download was cut short');
+    await fs.promises.rename(tmp, file);
+    update.file = file;
+    return { ok: true, file, portable: isPortable() };
+  } catch (err) { return { ok: false, error: friendly(err) }; }
+  finally { update.downloading = false; }
+});
+ipcMain.handle('update:install', async () => {
+  if (!update.file) return { ok: false, error: 'Download it first.' };
+  if (isPortable()) { shell.showItemInFolder(update.file); return { ok: true, shown: true }; }   // a portable copy: use the new file from now on
+  const err = await shell.openPath(update.file);
+  if (err) return { ok: false, error: err };
+  if (process.platform === 'win32') setTimeout(() => app.quit(), 1500);   // the installer replaces the app
+  return { ok: true };
+});
+ipcMain.handle('update:page', () => update.found && shell.openExternal(update.found.page));
+ipcMain.handle('app:version', () => versionText());
 
 ipcMain.handle('reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
 

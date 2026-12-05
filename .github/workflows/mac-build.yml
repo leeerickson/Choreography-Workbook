@@ -20,6 +20,8 @@ jobs:
       - name: Test the app on macOS (launches it, saves a .dance file, a PDF and a video)
         run: npm test
         timeout-minutes: 10
+      - name: Stamp the build number (the app compares it with new releases)
+        run: echo "{\"build\":${{ github.run_number }},\"commit\":\"${GITHUB_SHA::7}\"}" > app/build-info.json
       - run: npm run dist:mac
       - id: ver
         run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"

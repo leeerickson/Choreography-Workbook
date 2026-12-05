@@ -26,6 +26,9 @@ jobs:
         run: npm test
         timeout-minutes: 10
 
+      - name: Stamp the build number (the app compares it with new releases)
+        shell: bash
+        run: echo "{\"build\":${{ github.run_number }},\"commit\":\"${GITHUB_SHA::7}\"}" > app/build-info.json
       - name: Package the app
         run: npm run pack:win
       - name: Put the icon and version details into the .exe
