@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('workbook', {
   updateInstall: () => ipcRenderer.invoke('update:install'),
   updatePage: () => ipcRenderer.invoke('update:page'),
   onUpdateProgress: fn => ipcRenderer.on('update:progress', (_e, p) => fn(p)),
-  chooseVideoPath: name => ipcRenderer.invoke('video:choose', { name }),
+  chooseVideoPath: (name, ext) => ipcRenderer.invoke('video:choose', { name, ext }),
   writeVideo: (filePath, data) => ipcRenderer.invoke('video:write', { filePath, data }),
   onIncomingShare: fn => ipcRenderer.on('share:incoming', (_e, share) => fn(share)),
   onMenu: fn => ipcRenderer.on('menu', (_e, name) => fn(name))

@@ -308,11 +308,12 @@ ipcMain.handle('reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemI
    The page renders the MP4 itself (WebCodecs); main only asks where to save it
    and writes the bytes, and only to the path the user just chose. */
 let videoPath = null;
-ipcMain.handle('video:choose', async (_e, { name }) => {
+ipcMain.handle('video:choose', async (_e, { name, ext }) => {
+  ext = ext === 'webm' ? 'webm' : 'mp4';
   const res = await dialog.showSaveDialog(win, {
     title: 'Save video',
-    defaultPath: path.join(app.getPath('videos'), safeName(name) + '.mp4'),
-    filters: [{ name: 'MP4 video', extensions: ['mp4'] }]
+    defaultPath: path.join(app.getPath('videos'), safeName(name) + '.' + ext),
+    filters: [{ name: ext === 'webm' ? 'WebM video' : 'MP4 video', extensions: [ext] }]
   });
   videoPath = res.canceled || !res.filePath ? null : res.filePath;
   return videoPath;

@@ -1,10 +1,16 @@
 {
   "name": "choreography-workbook",
   "productName": "Choreographers Workbook",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Build, rehearse, print and share dance choreography. No login; everything stays on your PC.",
   "main": "main.js",
-  "updates": { "github": "leeerickson/Choreography-Workbook", "tagPrefix": { "win32": "v", "darwin": "mac-v" } },
+  "updates": {
+    "github": "leeerickson/Choreography-Workbook",
+    "tagPrefix": {
+      "win32": "v",
+      "darwin": "mac-v"
+    }
+  },
   "author": "Choreographers Workbook",
   "license": "UNLICENSED",
   "private": true,
@@ -12,7 +18,7 @@
     "start": "electron .",
     "pack:win": "electron-builder --win --x64 --dir --publish never",
     "dist": "npm run pack:win && node build/stamp-exe.js && electron-builder --win --x64 --prepackaged dist/win-unpacked --publish never",
-    "test": "node test/smoke.js && node test/update-test.js",
+    "test": "node test/smoke.js && node test/update-test.js && node test/film-test.js",
     "sync-core": "node -e \"['stagecore.js','songcore.js','theme.css'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
     "dist:portable": "npm run pack:win && node build/stamp-exe.js && electron-builder --win portable zip --x64 --prepackaged dist/win-unpacked --publish never",
     "dist:mac": "electron-builder --mac --publish never"
@@ -98,7 +104,10 @@
       "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
-      "artifactName": "Choreographers-Workbook-${version}-mac.${ext}"
+      "artifactName": "Choreographers-Workbook-${version}-mac.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Film yourself dancing so you can watch your run next to the formation. Videos stay on this computer."
+      }
     },
     "dmg": {
       "artifactName": "Choreographers-Workbook-${version}-mac.${ext}"
