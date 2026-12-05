@@ -329,6 +329,8 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <div class="card" id="recCard">
     <div class="card-head"><h2>Film yourself</h2><span class="rep-status" id="recStatus"></span></div>
     <p class="muted" style="margin:0 0 10px">Prop up your phone facing you and tap Record. Filming starts with the music and stops when you pause. Then watch your run next to the <span id="recRef">formation</span>, in time with the counts. Videos stay on this phone.</p>
+    <div class="row" style="margin-bottom:10px"><span class="label">Camera</span>
+      <div class="seg" role="radiogroup" aria-label="Which camera films" id="camSeg"><input type="radio" name="cam" id="camFront" value="user" checked><label for="camFront">Front (see yourself)</label><input type="radio" name="cam" id="camBack" value="environment"><label for="camBack">Back</label></div></div>
     <button class="btn primary" id="recBtn" type="button" style="width:100%">Record a run</button>
     <div id="takes"></div>
   </div>
@@ -680,20 +682,33 @@ function recUI(){
   $('recBtn').textContent = r ? (r.mr ? 'Stop recording' : 'Cancel') : 'Record a run';
   $('recBtn').classList.toggle('primary', !r); $('recBtn').classList.toggle('danger', !!r);
   $('recStatus').textContent = r ? (r.mr ? '● Recording' : 'Get in place: filming starts with the music') : '';
+  document.querySelectorAll('input[name="cam"]').forEach(x => { x.disabled = !!(r && r.mr); });
 }
+/* Front camera: you see yourself, mirrored like a mirror. Back camera: better picture, for a friend or a tripod. */
+UI.cam = (() => { try { return localStorage.getItem('camFacing') === 'environment' ? 'environment' : 'user'; } catch(_){ return 'user'; } })();
+document.querySelector(`input[name="cam"][value="${UI.cam}"]`).checked = true;
+const openCam = facing => navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}, width:{ideal:720}, height:{ideal:1280}}, audio:false});
+document.querySelectorAll('input[name="cam"]').forEach(x => x.addEventListener('change', async () => {
+  UI.cam = x.value; try { localStorage.setItem('camFacing', UI.cam); } catch(_){}
+  const r = UI.rec; if (!r || r.mr) return;   // switch the live preview while you get in place
+  let fresh; try { fresh = await openCam(UI.cam); } catch(e){ toast("That camera couldn't start."); return; }
+  if (UI.rec !== r || r.mr){ fresh.getTracks().forEach(t => t.stop()); return; }
+  r.stream.getTracks().forEach(t => t.stop()); r.stream = fresh; r.front = UI.cam === 'user';
+  takeVid.srcObject = fresh; takeVid.classList.toggle('mirror', r.front); takeVid.play().catch(() => {});
+}));
 async function startRec(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){ toast("This phone can't film from Workbook Player here."); return; }
   if (!UI.hasAudio){ toast('Add the music first, then film yourself.'); return; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:720}, height:{ideal:1280}}, audio:false}); }
+  try { stream = await openCam(UI.cam); }
   catch(e){ toast(e && e.name === 'NotAllowedError' ? 'The camera is turned off for Workbook Player. Allow it in your phone settings to film yourself.' : "The camera couldn't start."); return; }
   stopCompare();
-  UI.rec = {stream}; takeVid.srcObject = stream; takeVid.classList.add('mirror'); takeVid.play().catch(() => {});
+  UI.rec = {stream, front:UI.cam === 'user'}; takeVid.srcObject = stream; takeVid.classList.toggle('mirror', UI.rec.front); takeVid.play().catch(() => {});
   placeFloor(); recUI(); window.scrollTo({top:0, behavior:'smooth'});
   const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
   const begin = () => {
-    const r = UI.rec; if (!r || r.mr || r.stream !== stream) return;
-    let mr; try { mr = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:2500000} : undefined); } catch(e){ toast("This phone can't record video here."); stopRec(); return; }
+    const r = UI.rec; if (!r || r.mr) return;
+    let mr; try { mr = new MediaRecorder(r.stream, mime ? {mimeType:mime, videoBitsPerSecond:2500000} : undefined); } catch(e){ toast("This phone can't record video here."); stopRec(); return; }
     r.mr = mr; r.chunks = []; r.start = aud.currentTime; r.rate = UI.rate; r.t0 = performance.now();
     mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); }; mr.start(1000); recUI();
   };
@@ -705,7 +720,7 @@ async function stopRec(){
     r.stream.getTracks().forEach(t => t.stop()); takeVid.pause(); takeVid.srcObject = null; recUI(); placeFloor();
     const secs = r.t0 ? (performance.now() - r.t0)/1000 : 0;
     if (!song || !r.chunks || !r.chunks.length || secs < 1.5) return;
-    const blob = new Blob(r.chunks, {type:(r.mr && r.mr.mimeType) || 'video/webm'}), take = {id:uid('t'), start:r.start, rate:r.rate, dur:Math.round(secs*10)/10, created:Date.now()};
+    const blob = new Blob(r.chunks, {type:(r.mr && r.mr.mimeType) || 'video/webm'}), take = {id:uid('t'), start:r.start, rate:r.rate, dur:Math.round(secs*10)/10, created:Date.now(), front:r.front !== false};
     await putMedia(`${song.id}:take:${take.id}`, blob);
     song.takes = (song.takes || []).concat(take);
     while (song.takes.length > 10){ const old = song.takes.shift(); await delMedia(`${song.id}:take:${old.id}`); }
@@ -719,7 +734,7 @@ async function watchTake(t){
   if (UI.compare && UI.compare.id === t.id){ stopCompare(); return; }
   const blob = await getMedia(`${cur.id}:take:${t.id}`); if (!blob){ toast('That video is missing.'); return; }
   stopCompare(); aud.pause();
-  UI.compare = t; takeUrl = URL.createObjectURL(blob); takeVid.srcObject = null; takeVid.src = takeUrl; takeVid.classList.add('mirror');
+  UI.compare = t; takeUrl = URL.createObjectURL(blob); takeVid.srcObject = null; takeVid.src = takeUrl; takeVid.classList.toggle('mirror', t.front !== false);
   seek(t.start + 0.001); placeFloor(); renderTakes(); window.scrollTo({top:0, behavior:'smooth'});
   toast(`Watching run from ${whereAt(t.start)}. Press play.`);
 }
@@ -884,7 +899,7 @@ function openExport(o){
   xResult = null; const src = exportSource(o); $('xSheet').dataset.src = JSON.stringify(o.take ? {take:o.take.id} : {ref:true});
   $('xTitle').textContent = o.take ? 'Save your run' : 'Save the video with counts';
   $('xWhat').textContent = `A video of ${src.label}, ${fmt(src.end - src.start)} long, with the count, section and 8-count on it and the music underneath.`;
-  $('xMirrorRow').hidden = !o.take; $('xOpts').hidden = false; $('xBusy').hidden = true; $('xDone').hidden = true;
+  $('xMirrorRow').hidden = !o.take; if (o.take) $('xMirror').checked = o.take.front !== false; $('xOpts').hidden = false; $('xBusy').hidden = true; $('xDone').hidden = true;
   const r = document.querySelector(`input[name="xspeed"][value="${UI.rate === 0.9 ? 1 : UI.rate}"]`); if (r) r.checked = true;
   $('xSheet').hidden = false;
 }

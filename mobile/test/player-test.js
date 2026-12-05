@@ -118,15 +118,21 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
 
   // Film yourself (Chromium's fake camera)
   if (ENGINE === 'chromium'){
-    await page.click('#recBtn');
+    ok(await page.isChecked('#camFront'), 'the front camera is the default');
+    await page.click('#recBtn'); await page.waitForTimeout(300);
+    ok(await page.$eval('#takeVid', v => v.classList.contains('mirror')), 'the front camera preview is mirrored, like a mirror');
+    await page.click('label[for="camBack"]'); await page.waitForTimeout(600);
+    ok(!(await page.$eval('#takeVid', v => v.classList.contains('mirror'))) && !!(await page.$eval('#takeVid', v => v.srcObject && v.srcObject.active)), 'switching to the back camera while getting in place swaps the preview (not mirrored)');
     await page.waitForSelector('#recBadge:not([hidden])', { timeout: 15000 });
     ok(await page.isVisible('#takeVid'), 'the camera shows in the top area while filming');
+    ok(await page.isDisabled('#camFront'), 'the camera can\'t be switched mid-recording');
     await page.waitForTimeout(3000);
     await page.click('#recBtn');
     await page.waitForSelector('.take', { timeout: 10000 });
     ok((await page.textContent('#takes')).includes('Run 1'), 'the filmed run is saved');
     await page.click('.take [data-w]'); await page.waitForTimeout(500);
     ok(await page.isVisible('#takeVid') && (await page.textContent('.take [data-w]')) === 'Stop watching', 'Watch shows your run next to the counts');
+    ok(!(await page.$eval('#takeVid', v => v.classList.contains('mirror'))), 'a back-camera run plays back unmirrored');
     await page.click('#playBtn'); await page.waitForTimeout(4200);
     const vt = await page.$eval('#takeVid', v => v.currentTime);
     ok(vt > 0.5, `your run plays in time with the music (${vt.toFixed(1)} s in)`);
@@ -137,6 +143,7 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
     // Save the run as a video with the counts on it, in slow motion
     await page.click('.take [data-x]'); await page.waitForTimeout(200);
     ok(await page.isVisible('#xSheet'), 'Save opens the video options');
+    ok(!(await page.isChecked('#xMirror')), 'saving a back-camera run starts unmirrored');
     await page.click('label[for="xs50"]'); await page.click('#xGo');
     await page.waitForSelector('#xDone:not([hidden])', { timeout: 60000 });
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#xSave')]);
