@@ -321,16 +321,16 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
   <div class="lib-head">
     <div><h1>Your songs</h1><div class="muted" id="libCount"></div></div>
     <div class="inline">
-      <label class="btn primary" for="newFile">New project from a song…</label>
+      <label class="btn primary" for="newFile" data-icon="plus">New project from a song…</label>
       <input type="file" id="newFile" accept="audio/*,video/*" hidden>
-      <button class="btn" id="importBtn" type="button">Open a share file…</button>
+      <button class="btn" id="importBtn" data-icon="folder-open" type="button">Open a share file…</button>
     </div>
   </div>
   <div class="lib-tools">
     <label class="inline muted">Order <select id="libSort" aria-label="Order songs by"><option value="recent">Recently opened</option><option value="custom">My order (drag to arrange)</option><option value="az">A to Z</option></select></label>
     <span class="spacer"></span>
-    <button class="btn small" id="backupBtn" type="button">Back up library…</button>
-    <button class="btn small" id="restoreBtn" type="button">Restore a backup…</button>
+    <button class="btn small" id="backupBtn" data-icon="archive" type="button">Back up library…</button>
+    <button class="btn small" id="restoreBtn" data-icon="archive-restore" type="button">Restore a backup…</button>
   </div>
   <div class="banner" id="importAsk" hidden><span id="importAskText"></span><button class="btn small primary" id="iaReplace" type="button">Replace mine with the file</button><button class="btn small" id="iaBoth" type="button">Keep both</button><button class="x" id="iaCancel" type="button">Cancel</button></div>
   <div class="banner" id="backupBanner" hidden><span id="backupText"></span><button class="btn small primary" id="backupNow" type="button">Back up now</button><button class="btn small" id="backupLater" type="button">Remind me next week</button></div>
@@ -338,13 +338,13 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
   <div class="cards" id="cards"></div>
   <p class="muted" id="storageNote" style="margin-top:14px"></p>
   <label class="inline muted"><input type="checkbox" id="remindChk" checked> Remind me to back up my library every week</label>
-  <div class="inline muted" style="margin-top:6px"><label class="inline"><input type="checkbox" id="updChk" checked> Check for new versions automatically</label><button class="btn small" id="updNow" type="button">Check now</button><span id="updMsg"></span></div>
+  <div class="inline muted" style="margin-top:6px"><label class="inline"><input type="checkbox" id="updChk" checked> Check for new versions automatically</label><button class="btn small" id="updNow" data-icon="refresh-cw" type="button">Check now</button><span id="updMsg"></span></div>
 </section>
 
 <!-- PROJECT -->
 <section id="projView" hidden>
   <div class="pbar">
-    <button class="btn small" id="backBtn" type="button">← Library</button>
+    <button class="btn small" id="backBtn" data-icon="chevron-left" type="button">Library</button>
     <input class="ptitle" id="pTitle" type="text" aria-label="Project title">
     <select id="pStyle" aria-label="Style">
       <option>Jazz</option><option>Contemporary</option><option>Lyrical</option><option>Ballet</option><option>Tap</option><option>Hip-hop</option><option>Musical theatre</option><option>Ballroom</option><option>Other</option>
@@ -370,8 +370,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       <input type="radio" name="speed" id="sp90" value="0.9"><label for="sp90">90%</label>
       <input type="radio" name="speed" id="sp100" value="1" checked><label for="sp100">100%</label>
     </div>
-    <button class="btn small" id="coBtn" type="button" aria-pressed="true">Count-off</button>
-    <button class="btn small" id="clickBtn" type="button" aria-pressed="false">Clicks</button>
+    <button class="btn small" id="coBtn" data-icon="timer" type="button" aria-pressed="true">Count-off</button>
+    <button class="btn small" id="clickBtn" data-icon="audio-lines" type="button" aria-pressed="false">Clicks</button>
   </div>
   <div class="repeatbar" role="group" aria-label="Repeat sections">
     <span class="label">Repeat</span>
@@ -382,14 +382,14 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       <option value="0">until I stop</option><option value="2">2 times</option><option value="3" selected>3 times</option><option value="4">4 times</option><option value="5">5 times</option><option value="8">8 times</option><option value="10">10 times</option>
     </select>
     <label class="inline muted"><input type="checkbox" id="repCountIn" checked> Count in before each time</label>
-    <button class="btn small primary" id="repGo" type="button">Start repeating</button>
+    <button class="btn small primary" id="repGo" data-icon="repeat" type="button">Start repeating</button>
     <span class="rep-status" id="repStatus"></span>
   </div>
   <div class="tabs" role="tablist">
-    <button class="tab" role="tab" data-tab="rehearse" aria-selected="true">Rehearse</button>
-    <button class="tab" role="tab" data-tab="counts" aria-selected="false">Counts &amp; notes</button>
-    <button class="tab" role="tab" data-tab="forms" aria-selected="false">Formations</button>
-    <button class="tab" role="tab" data-tab="share" aria-selected="false">Share &amp; print</button>
+    <button class="tab" role="tab" data-tab="rehearse" data-icon="play" aria-selected="true">Rehearse</button>
+    <button class="tab" role="tab" data-tab="counts" data-icon="list-music" aria-selected="false">Counts &amp; notes</button>
+    <button class="tab" role="tab" data-tab="forms" data-icon="users" aria-selected="false">Formations</button>
+    <button class="tab" role="tab" data-tab="share" data-icon="share-2" aria-selected="false">Share &amp; print</button>
   </div>
 
   <!-- Rehearse -->
@@ -415,23 +415,23 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       <div class="panel">
         <div class="panel-head"><h2>Video</h2><span class="muted" id="vidName">No video yet</span></div>
         <div class="inline">
-          <label class="btn small" for="vidFile" id="vidAddLbl">Add video of the choreography</label>
+          <label class="btn small" for="vidFile" data-icon="video" id="vidAddLbl">Add video of the choreography</label>
           <input type="file" id="vidFile" accept="video/*" hidden>
-          <button class="btn small" id="mirrorBtn" type="button" aria-pressed="false">Mirror</button>
-          <button class="btn small" id="vidHideBtn" type="button" aria-pressed="false">Hide video</button>
+          <button class="btn small" id="mirrorBtn" data-icon="flip-horizontal-2" type="button" aria-pressed="false">Mirror</button>
+          <button class="btn small" id="vidHideBtn" data-icon="eye" type="button" aria-pressed="false">Hide video</button>
           <span class="muted">Sync</span>
           <button class="btn small" id="vMinus" type="button" title="Video earlier">−0.05 s</button>
           <span class="mono" id="vOff">0.00 s</span>
           <button class="btn small" id="vPlus" type="button" title="Video later">+0.05 s</button>
           <button class="x" id="vRemove" type="button">Remove</button>
-          <button class="btn small" id="saveRefBtn" type="button">Save video with counts…</button>
+          <button class="btn small" id="saveRefBtn" data-icon="film" type="button">Save video with counts…</button>
         </div>
         <p class="muted" style="margin:10px 0 0">The video plays muted, locked to the music, so speed, loop and mirror apply to both.</p>
       </div>
       <div class="panel" id="recCard">
         <div class="panel-head"><h2>Film yourself</h2><span class="muted" id="recStatus"></span></div>
         <p class="muted" style="margin:0 0 10px">Point your webcam at where you dance and click Record. Filming starts with the music and stops when you pause. Then watch your run next to the <span id="recRef">formation</span>, in time with the counts, at any speed. Videos stay on this computer.</p>
-        <button class="btn primary" id="recBtn" type="button">Record a run</button>
+        <button class="btn primary" id="recBtn" data-icon="camera" type="button">Record a run</button>
         <div id="takes"></div>
       </div>
     </div>
@@ -460,9 +460,9 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
         <div class="tempo-grid">
           <span class="label">Tempo</span>
           <div class="inline"><input id="bpmIn" type="number" min="40" max="240" step="0.1" aria-label="Beats per minute"> <span class="muted">BPM</span>
-            <button class="btn small" id="detectBtn" type="button">Detect again</button><button class="btn small" id="tapBtn" type="button">Tap tempo</button></div>
+            <button class="btn small" id="detectBtn" data-icon="refresh-cw" type="button">Detect again</button><button class="btn small" id="tapBtn" data-icon="gauge" type="button">Tap tempo</button></div>
           <span class="label">Count 1</span>
-          <div class="inline"><span class="mono" id="offsetVal">0.000 s</span><button class="btn small" id="offMinus" type="button">−10 ms</button><button class="btn small" id="offPlus" type="button">+10 ms</button><button class="btn small" id="here1Btn" type="button">Count 1 is here</button></div>
+          <div class="inline"><span class="mono" id="offsetVal">0.000 s</span><button class="btn small" id="offMinus" type="button">−10 ms</button><button class="btn small" id="offPlus" type="button">+10 ms</button><button class="btn small" id="here1Btn" data-icon="map-pin" type="button">Count 1 is here</button></div>
           <span class="label">Counting</span>
           <div class="inline"><select id="phraseSel" aria-label="Counts per phrase">
             <option value="8">8-counts (jazz, hip-hop, tap, contemporary)</option><option value="6">6-counts (ballet in 6/8)</option><option value="12">12-counts (waltz, 4 bars of 3)</option><option value="4">4-counts</option><option value="16">16-counts</option></select></div>
@@ -470,13 +470,13 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
         <p class="status" id="status"></p>
       </div>
       <div class="panel">
-        <div class="panel-head"><h2>Sections</h2><div class="inline"><button class="btn small" id="suggestBtn" type="button">Suggest from the music</button><button class="btn small" id="addSecBtn" type="button">Add section at current <span class="word">8-count</span></button></div></div>
+        <div class="panel-head"><h2>Sections</h2><div class="inline"><button class="btn small" id="suggestBtn" data-icon="sparkles" type="button">Suggest from the music</button><button class="btn small" id="addSecBtn" data-icon="plus" type="button">Add section at current <span class="word">8-count</span></button></div></div>
         <div class="suggest" id="secSuggest" hidden></div>
         <div class="loopbar">
           <span class="loop-label" id="loopLabel">No loop set</span>
-          <button class="btn small" id="loopPhraseBtn" type="button">Loop this <span class="word">8-count</span></button>
-          <button class="btn small" id="loopSecBtn" type="button">Loop this section</button>
-          <button class="btn small" id="pickBtn" type="button" aria-pressed="false">Pick a range</button>
+          <button class="btn small" id="loopPhraseBtn" data-icon="repeat" type="button">Loop this <span class="word">8-count</span></button>
+          <button class="btn small" id="loopSecBtn" data-icon="repeat" type="button">Loop this section</button>
+          <button class="btn small" id="pickBtn" data-icon="ruler" type="button" aria-pressed="false">Pick a range</button>
         </div>
         <div id="grid"></div>
         <p class="muted" style="margin:12px 0 0">Tap a number to jump there. A dot means it has a note; a diamond means a formation arrives in it.</p>
@@ -524,7 +524,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       </div>
       <div class="panel">
         <div class="panel-head"><h2>Props</h2>
-          <div class="inline"><select id="propKind" aria-label="Kind of prop"><option value="chair">Chair</option><option value="stool">Stool</option><option value="box">Box</option><option value="bench">Bench</option><option value="table">Table</option><option value="ladder">Ladder</option><option value="hoop">Hoop</option><option value="other">Other</option></select><button class="btn small" id="addProp" type="button">Add prop</button></div></div>
+          <div class="inline"><select id="propKind" aria-label="Kind of prop"><option value="chair">Chair</option><option value="stool">Stool</option><option value="box">Box</option><option value="bench">Bench</option><option value="table">Table</option><option value="ladder">Ladder</option><option value="hoop">Hoop</option><option value="other">Other</option></select><button class="btn small" id="addProp" data-icon="plus" type="button">Add prop</button></div></div>
         <div class="plist" id="plist"></div>
         <p class="muted" style="margin:10px 0 0">Drag props on the stage like dancers. When a prop moves between formations, choose who moves it: a dancer or the stage crew.</p>
       </div>
@@ -533,7 +533,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
         <ul class="wlist" id="wlist"></ul>
       </div>
       <div class="panel">
-        <div class="panel-head"><h2>Dancers</h2><div class="inline"><select id="rosterSel" aria-label="Add dancers from a saved class"></select><button class="btn small" id="addDancer" type="button">Add dancer</button></div></div>
+        <div class="panel-head"><h2>Dancers</h2><div class="inline"><select id="rosterSel" aria-label="Add dancers from a saved class"></select><button class="btn small" id="addDancer" data-icon="user-plus" type="button">Add dancer</button></div></div>
         <div class="roster-row" id="rosterRow" hidden></div>
         <div class="dlist" id="dlist"></div>
         <div id="cueBox"></div>
@@ -551,11 +551,11 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
           <label><input type="radio" name="shareKind" value="full"><span><b>Everything, including music and video</b><br><span class="muted">Large file. Only share music and video you have the right to share, and only video of people who agreed.</span></span></label>
         </div>
         <div class="inline" style="margin-top:12px">
-          <button class="btn primary" id="makeShare" type="button">Save share file…</button>
+          <button class="btn primary" id="makeShare" data-icon="share-2" type="button">Save share file…</button>
         </div>
         <div id="shareOut" hidden style="margin-top:12px">
           <p class="muted" id="shareMsg" style="margin:0 0 8px"></p>
-          <button class="btn small" id="revealShare" type="button">Show in folder</button>
+          <button class="btn small" id="revealShare" data-icon="folder-open" type="button">Show in folder</button>
         </div>
       </div>
       <div class="panel" id="videoPanel">
@@ -577,7 +577,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
           <span class="label">Video</span>
           <label class="inline" id="vIncVidLbl"><input type="checkbox" id="vIncVid" checked> Include the choreography video</label>
         </div>
-        <div class="inline" style="margin-top:14px"><button class="btn primary" id="vMake" type="button">Make video…</button><button class="btn" id="vPreview" type="button">Preview a frame</button><button class="btn" id="vCancel" type="button" hidden>Cancel</button></div>
+        <div class="inline" style="margin-top:14px"><button class="btn primary" id="vMake" data-icon="film" type="button">Make video…</button><button class="btn" id="vPreview" data-icon="eye" type="button">Preview a frame</button><button class="btn" id="vCancel" type="button" hidden>Cancel</button></div>
         <div id="vProgress" hidden><div class="vbar"><i id="vBarFill"></i></div></div>
         <p class="muted" id="vMsg" style="margin:8px 0 0"></p>
         <div id="vDone" hidden style="margin-top:10px"><p id="vDoneMsg" style="margin:0 0 8px"></p><button class="btn small" id="vReveal" type="button">Show in folder</button></div>
@@ -596,7 +596,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       <div class="panel">
         <div class="panel-head"><h2>Printout</h2>
           <div class="inline"><label class="inline muted"><input type="checkbox" id="prSheet" checked> Count sheet</label><label class="inline muted"><input type="checkbox" id="prForms" checked> Formations</label></div></div>
-        <div class="inline" style="margin:0 0 12px"><button class="btn primary" id="printBtn" type="button">Print…</button><button class="btn" id="pdfBtn" type="button">Save as PDF…</button><span class="muted" id="printMsg"></span></div>
+        <div class="inline" style="margin:0 0 12px"><button class="btn primary" id="printBtn" data-icon="printer" type="button">Print…</button><button class="btn" id="pdfBtn" data-icon="file-down" type="button">Save as PDF…</button><span class="muted" id="printMsg"></span></div>
         <div class="paper-wrap"><div class="paper" id="paper"></div></div>
       </div>
     </div>
@@ -639,6 +639,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 
 <script src="vendor/mp4-muxer.js"></script>
 <script src="stagecore.js"></script>
+<script src="icons.js"></script>
+<script src="controls.js"></script>
 <script src="songcore.js"></script>
 <script>
 (() => {
@@ -942,7 +944,7 @@ async function refreshLib(){
       <div class="card-meta"><span>${(p.sections||[]).length} sections</span><span>${nNotes} notes</span><span>${(p.formations||[]).length} formations</span>${(p.props||[]).length ? `<span>${p.props.length} props</span>` : ''}${p.video ? '<span>video</span>' : ''}</div>
       ${missing ? '<div><span class="chiptag warn">Needs your copy of the music</span></div>' : ''}
       ${p.imported ? '<div><span class="chiptag">Received from a share file</span></div>' : ''}
-      <div class="card-actions"><button class="btn small primary" data-a="open" type="button">Open</button><button class="btn small" data-a="dup" type="button">Duplicate</button><button class="btn small danger" data-a="del" type="button">Delete</button>${mode === 'custom' ? `<span class="spacer"></span><button class="x move" data-a="up" type="button" aria-label="Move ${esc(p.title)} up">↑</button><button class="x move" data-a="down" type="button" aria-label="Move ${esc(p.title)} down">↓</button>` : ''}</div>`;
+      <div class="card-actions"><button class="btn small primary" data-a="open" data-icon="play" type="button">Open</button><button class="btn small" data-a="dup" data-icon="copy" type="button">Duplicate</button><button class="btn small danger" data-a="del" data-icon="trash-2" type="button">Delete</button>${mode === 'custom' ? `<span class="spacer"></span><button class="x move" data-a="up" type="button" aria-label="Move ${esc(p.title)} up">↑</button><button class="x move" data-a="down" type="button" aria-label="Move ${esc(p.title)} down">↓</button>` : ''}</div>`;
     if (mode === 'custom'){
       c.draggable = true; c.dataset.id = p.id;
       c.addEventListener('dragstart', e => { c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.id); });
@@ -1148,6 +1150,7 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-goto
 
 /* ================= transport ================= */
 function applyRate(){ aud.playbackRate = UI.rate; aud.preservesPitch = true; aud.webkitPreservesPitch = true; vid.playbackRate = UI.rate; $('speedBadge').hidden = UI.rate === 1; $('speedBadge').textContent = `${Math.round(UI.rate*100)}% speed`; }
+if (window.SControls) SControls.knob(document.querySelector('.seg[aria-label="Playback speed"]'), {size:58, pad:40});
 document.querySelectorAll('input[name="speed"]').forEach(r => r.addEventListener('change', e => { UI.rate = parseFloat(e.target.value); applyRate(); }));
 function toggleBtn(id, key, after){ const b = $(id); b.addEventListener('click', () => { UI[key] = !UI[key]; b.setAttribute('aria-pressed', String(UI[key])); after && after(); }); }
 toggleBtn('coBtn','countoff'); toggleBtn('clickBtn','clicks', () => getAC());
@@ -2164,7 +2167,7 @@ function renderTakes(){
   const box = $('takes'), T = (cur.takes || []).map((t, i) => [t, i + 1]).reverse();
   $('recRef').textContent = cur.video ? 'choreography video and the formation' : 'formation';
   box.innerHTML = T.length ? T.map(([t, n]) => { const on = UI.compare && UI.compare.id === t.id;
-    return `<div class="take"><div><b>Run ${n}</b> · ${esc(whereAt(t.start))} · ${fmt(t.dur)}${t.rate !== 1 ? ` · ${Math.round(t.rate*100)}%` : ''}<div class="muted">${esc(new Date(t.created).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</div></div><button class="btn small ${on ? '' : 'primary'}" type="button" data-w="${t.id}">${on ? 'Stop watching' : 'Watch'}</button><button class="btn small" type="button" data-x="${t.id}">Save</button><button class="btn small danger" type="button" data-d="${t.id}">Delete</button></div>`; }).join('') : '';
+    return `<div class="take"><div><b>Run ${n}</b> · ${esc(whereAt(t.start))} · ${fmt(t.dur)}${t.rate !== 1 ? ` · ${Math.round(t.rate*100)}%` : ''}<div class="muted">${esc(new Date(t.created).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</div></div><button class="btn small ${on ? '' : 'primary'}" type="button" data-w="${t.id}" data-icon="circle-play">${on ? 'Stop watching' : 'Watch'}</button><button class="btn small" type="button" data-x="${t.id}" data-icon="download">Save</button><button class="btn small danger" type="button" data-d="${t.id}" data-icon="trash-2">Delete</button></div>`; }).join('') : '';
   box.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => watchTake(cur.takes.find(t => t.id === b.dataset.w))));
   box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => openExport({take:cur.takes.find(t => t.id === b.dataset.x)})));
   box.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', async () => {
@@ -2370,7 +2373,7 @@ function frame(){
 
 /* ================= keyboard ================= */
 document.addEventListener('keydown', e => {
-  if (!cur || (e.target.closest && e.target.closest('input, textarea, select'))) return;
+  if (!cur || (e.target.closest && e.target.closest('input, textarea, select, .knob-dial'))) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Space'){ e.preventDefault(); togglePlay(); }
   else if (e.key === 'ArrowLeft'){ e.preventDefault(); stepPhrase(-1); }

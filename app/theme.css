@@ -122,3 +122,43 @@ input[type="radio"]{accent-color:var(--si-gold)}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F6BE3E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")!important; background-repeat:no-repeat!important; background-position:right 12px center!important; padding-right:30px!important}
 .ptitle{background:transparent; border-color:transparent}
 .ptitle:hover,.ptitle:focus{background:var(--si-well); border-color:rgba(255,255,255,.14)}
+
+/* ---------- icons ---------- */
+.ic{width:1.15em; height:1.15em; flex:0 0 auto; vertical-align:-.18em}
+.btn .ic{margin-left:-2px}
+.btn.primary .ic{stroke-width:2.4}
+.tab .ic{margin-right:7px; width:16px; height:16px}
+.editbar button .ic{width:21px; height:21px; margin:0 auto 1px}
+.take .btn .ic{width:15px; height:15px}
+
+/* ---------- on/off buttons as plugin switches (Count-off, Clicks, Loop, Mirror…) ---------- */
+.btn[aria-pressed]:not(#editBtn){gap:8px}
+.btn[aria-pressed]:not(#editBtn)::after{content:""; order:-1; flex:0 0 auto; width:28px; height:15px; border-radius:999px;
+  background:radial-gradient(circle at 7.5px 50%, #F4F3FA 0 5px, transparent 5.6px), #34355A; box-shadow:inset 0 1px 3px rgba(0,0,0,.55); transition:background .15s}
+.btn[aria-pressed="true"]:not(#editBtn){background:rgba(246,190,62,.10); color:var(--ink); border-color:rgba(246,190,62,.45); box-shadow:none}
+.btn[aria-pressed="true"]:not(#editBtn)::after{background:radial-gradient(circle at 20.5px 50%, #fff 0 5px, transparent 5.6px), var(--si-grad)}
+.btn[aria-pressed]:not(#editBtn) .ic{order:-2}
+
+/* ---------- plugin-style tabs (desktop) ---------- */
+.tabs{display:inline-flex; gap:3px; padding:4px; border:1.5px solid var(--si-rim); border-radius:999px; background:var(--si-well); box-shadow:inset 0 1px 4px rgba(0,0,0,.5); margin-bottom:16px; max-width:100%}
+.tab{display:inline-flex; align-items:center; border:none!important; border-radius:999px; padding:8px 16px; color:var(--muted)}
+.tab:hover{color:var(--ink); background:rgba(255,255,255,.05)}
+.tab[aria-selected="true"]{background:var(--si-grad); color:var(--accent-ink); text-shadow:none; box-shadow:0 3px 12px rgba(240,136,58,.3)}
+
+/* ---------- the speed knob ---------- */
+.seg.knob-seg{position:relative; display:block; flex:0 0 auto; width:var(--kbox); height:var(--kbox); border:none; background:none; border-radius:0; overflow:visible}
+.knob-seg .knob-dial{position:absolute; left:50%; top:50%; width:var(--ksize); height:var(--ksize); transform:translate(-50%,-50%); border-radius:50%; cursor:ns-resize; touch-action:none;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+.knob-seg .knob-dial svg{display:block; width:100%; height:100%}
+.knob-seg .knob-dial:focus-visible{outline:2px solid var(--si-gold); outline-offset:3px}
+.seg.knob-seg label{position:absolute; transform:translate(-50%,-50%); padding:1px 3px; border:none!important; border-radius:6px; background:none!important;
+  font:600 10.5px var(--f-mono); color:var(--muted); line-height:1.2; white-space:nowrap; flex:none}
+.seg.knob-seg label:hover{color:var(--ink)}
+.seg.knob-seg input:checked + label{background:none!important; color:var(--si-gold); text-shadow:0 0 10px rgba(246,190,62,.5)}
+.speedrow{flex-wrap:nowrap!important; align-items:center}
+.speed-btns{display:flex; flex-wrap:wrap; gap:8px; align-content:center; min-width:0}
+
+/* ---------- the count reads like the plugin's display ---------- */
+.cd-section{color:#E9E8F5}
+.cd-phrase{color:#B9B8D4}
+.stage{box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 10px 28px rgba(6,6,18,.45), inset 0 0 0 6px rgba(0,0,0,.18), inset 0 1px 0 var(--si-rim2)}

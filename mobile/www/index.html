@@ -220,11 +220,11 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <h1>Your numbers</h1>
     <p>Open a .dance file a teacher sent you and rehearse it: counts, notes, formations, props and video.</p>
     <div class="row">
-      <label class="btn primary" for="openFile">Open a .dance file</label>
-      <label class="btn" for="newSong" id="newSongLbl">New number from a song</label>
+      <label class="btn primary" for="openFile" data-icon="folder-open">Open a .dance file</label>
+      <label class="btn" for="newSong" data-icon="music" id="newSongLbl">New number from a song</label>
       <input type="file" id="newSong" accept="audio/*,video/*" hidden>
       <input type="file" id="openFile" hidden>
-      <button class="btn" id="demoBtn" type="button">Try the demo</button>
+      <button class="btn" id="demoBtn" data-icon="sparkles" type="button">Try the demo</button>
     </div>
   </div>
   <div id="songs"></div>
@@ -236,7 +236,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <header class="top">
     <button class="back" id="backBtn" type="button" aria-label="Back to your numbers"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg></button>
     <span class="top-title" id="pTitle"></span>
-    <button class="btn small" id="editBtn" type="button" aria-pressed="false">Edit</button>
+    <button class="btn small" id="editBtn" data-icon="pencil" type="button" aria-pressed="false">Edit</button>
   </header>
   <div class="banner" id="musicBanner" hidden>
     <span id="musicText"></span>
@@ -277,7 +277,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <div class="tnow"><b id="tWhere">Lead-in</b><span><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span></div>
   </div>
 
-  <div class="row" style="margin-bottom:10px">
+  <div class="row speedrow" style="margin-bottom:12px">
     <div class="seg" role="radiogroup" aria-label="Speed">
       <input type="radio" name="speed" id="sp25" value="0.25"><label for="sp25" title="Slow motion">25%</label>
       <input type="radio" name="speed" id="sp50" value="0.5"><label for="sp50">50%</label>
@@ -285,13 +285,13 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       <input type="radio" name="speed" id="sp90" value="0.9"><label for="sp90">90%</label>
       <input type="radio" name="speed" id="sp100" value="1" checked><label for="sp100">100%</label>
     </div>
+  <div class="speed-btns">
+    <button class="btn small" id="coBtn" data-icon="timer" type="button" aria-pressed="true">Count-off</button>
+    <button class="btn small" id="loopBtn" data-icon="repeat" type="button" aria-pressed="false">Loop this 8-count</button>
+    <button class="btn small" id="vidBtn" data-icon="eye" type="button" aria-pressed="true" hidden>Show formation</button>
+    <button class="btn small" id="mirrorBtn" data-icon="flip-horizontal-2" type="button" aria-pressed="false" hidden>Mirror</button>
+    <button class="btn small" id="saveRefBtn" data-icon="film" type="button" hidden>Save video with counts</button>
   </div>
-  <div class="row" style="margin-bottom:12px">
-    <button class="btn small" id="coBtn" type="button" aria-pressed="true">Count-off</button>
-    <button class="btn small" id="loopBtn" type="button" aria-pressed="false">Loop this 8-count</button>
-    <button class="btn small" id="vidBtn" type="button" aria-pressed="true" hidden>Show formation</button>
-    <button class="btn small" id="mirrorBtn" type="button" aria-pressed="false" hidden>Mirror</button>
-    <button class="btn small" id="saveRefBtn" type="button" hidden>Save video with counts</button>
   </div>
 
   </div><div class="pright">
@@ -306,7 +306,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       <select id="repTimes" aria-label="How many times"><option value="0">Until I stop</option><option value="2">2 times</option><option value="3" selected>3 times</option><option value="4">4 times</option><option value="5">5 times</option><option value="8">8 times</option><option value="10">10 times</option></select>
       <label class="row muted" style="gap:6px"><input type="checkbox" id="repCountIn" checked> Count in each time</label>
     </div>
-    <button class="btn primary" id="repGo" type="button" style="width:100%; margin-top:10px">Start repeating</button>
+    <button class="btn primary" id="repGo" data-icon="repeat" type="button" style="width:100%; margin-top:10px">Start repeating</button>
   </div>
 
   <div class="card" id="formCard">
@@ -328,26 +328,26 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   </div>
   <div class="card" id="recCard">
     <div class="card-head"><h2>Film yourself</h2><span class="rep-status" id="recStatus"></span></div>
-    <p class="muted" style="margin:0 0 10px">Prop up your phone facing you and tap Record. Filming starts with the music and stops when you pause. Then watch your run next to the <span id="recRef">formation</span>, in time with the counts. Videos stay on this phone.</p>
+    <p class="muted" style="margin:0 0 10px">Prop up your phone and tap Record (front camera to see yourself, back for a better picture). Filming starts with the music and stops when you pause. Then watch your run next to the <span id="recRef">formation</span>, in time with the counts. Videos stay on this phone.</p>
     <div class="row" style="margin-bottom:10px"><span class="label">Camera</span>
-      <div class="seg" role="radiogroup" aria-label="Which camera films" id="camSeg"><input type="radio" name="cam" id="camFront" value="user" checked><label for="camFront">Front (see yourself)</label><input type="radio" name="cam" id="camBack" value="environment"><label for="camBack">Back</label></div></div>
-    <button class="btn primary" id="recBtn" type="button" style="width:100%">Record a run</button>
+      <div class="seg" role="radiogroup" aria-label="Which camera films" id="camSeg"><input type="radio" name="cam" id="camFront" value="user" checked><label for="camFront">Front</label><input type="radio" name="cam" id="camBack" value="environment"><label for="camBack">Back</label></div></div>
+    <button class="btn primary" id="recBtn" data-icon="camera" type="button" style="width:100%">Record a run</button>
     <div id="takes"></div>
   </div>
   </div></div>
   <p class="foot">Tap the timeline to jump. The screen stays on while this song is open.</p>
 </section>
 <nav class="editbar" id="editBar" hidden aria-label="Editing tools">
-  <button type="button" id="ebUndo" aria-label="Undo">↶<span>Undo</span></button>
-  <button type="button" id="ebRedo" aria-label="Redo">↷<span>Redo</span></button>
-  <button type="button" data-sheet="song">♫<span>Song</span></button>
-  <button type="button" data-sheet="formation">◆<span>Formation</span><i class="ebadge" id="ebWarn" hidden></i></button>
-  <button type="button" data-sheet="dancers">●<span>Dancers</span></button>
-  <button type="button" data-sheet="props">▭<span>Props</span></button>
-  <button type="button" data-sheet="stage">▦<span>Stage</span></button>
-  <button type="button" data-sheet="send">↗<span>Send</span></button>
+  <button type="button" id="ebUndo" data-icon="undo-2" aria-label="Undo"><span>Undo</span></button>
+  <button type="button" id="ebRedo" data-icon="redo-2" aria-label="Redo"><span>Redo</span></button>
+  <button type="button" data-sheet="song" data-icon="music"><span>Song</span></button>
+  <button type="button" data-sheet="formation" data-icon="layout-grid"><span>Formation</span><i class="ebadge" id="ebWarn" hidden></i></button>
+  <button type="button" data-sheet="dancers" data-icon="users"><span>Dancers</span></button>
+  <button type="button" data-sheet="props" data-icon="armchair"><span>Props</span></button>
+  <button type="button" data-sheet="stage" data-icon="theater"><span>Stage</span></button>
+  <button type="button" data-sheet="send" data-icon="share-2"><span>Send</span></button>
 </nav>
-<div class="sheet-back" id="eSheet" hidden><div class="sheet" role="dialog" aria-modal="true"><div class="sheet-head"><h2 id="eTitle"></h2><button class="btn small" id="eClose" type="button">Done</button></div><div id="eBody"></div></div></div>
+<div class="sheet-back" id="eSheet" hidden><div class="sheet" role="dialog" aria-modal="true"><div class="sheet-head"><h2 id="eTitle"></h2><button class="btn small" id="eClose" data-icon="check" type="button">Done</button></div><div id="eBody"></div></div></div>
 <div class="sheet-back" id="xSheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="xTitle">
     <h2 id="xTitle">Save video</h2>
@@ -379,6 +379,8 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 
 <script src="vendor/jszip.min.js"></script>
 <script src="stagecore.js"></script>
+<script src="icons.js"></script>
+<script src="controls.js"></script>
 <script src="songcore.js"></script>
 <script>
 (() => {
@@ -544,7 +546,7 @@ async function renderLib(){
     c.innerHTML = `<div class="song-tapes">${p.sections.map((s,i)=>`<i style="background:var(${TAPES[i%6]})"></i>`).join('')}</div><h3>${esc(p.title)}</h3>
       <div class="song-meta">${p.style ? `<span>${esc(p.style)}</span>` : ''}<span class="mono">${p.bpm} BPM</span>${p.audio && p.audio.duration ? `<span class="mono">${fmt(p.audio.duration)}</span>` : ''}<span>${p.formations.length} formations</span>${p.props.length ? `<span>${p.props.length} props</span>` : ''}${p.video ? '<span>video</span>' : ''}</div>
       ${p.hasAudio ? '' : '<div><span class="tag">Needs your copy of the music</span></div>'}
-      <div class="song-actions"><button class="btn small primary" data-a="open" type="button">Rehearse</button><button class="btn small danger" data-a="del" type="button">Remove</button></div>`;
+      <div class="song-actions"><button class="btn small primary" data-a="open" data-icon="play" type="button">Rehearse</button><button class="btn small danger" data-a="del" data-icon="trash-2" type="button">Remove</button></div>`;
     c.addEventListener('click', e => { if (!e.target.closest('[data-a="del"]')) openSong(p.id); });
     const del = c.querySelector('[data-a="del"]');
     del.addEventListener('click', async e => { e.stopPropagation();
@@ -743,7 +745,7 @@ function renderTakes(){
   const box = $('takes'), T = (cur.takes || []).map((t, i) => [t, i + 1]).reverse();
   $('recRef').textContent = UI.hasVideo ? "teacher's video" : 'formation';
   box.innerHTML = T.length ? T.map(([t, n]) => { const on = UI.compare && UI.compare.id === t.id;
-    return `<div class="take"><div><b>Run ${n}</b> · ${esc(whereAt(t.start))} · ${fmt(t.dur)}${t.rate !== 1 ? ` · ${Math.round(t.rate*100)}%` : ''}<div class="muted">${esc(new Date(t.created).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</div></div><button class="btn small ${on ? '' : 'primary'}" type="button" data-w="${t.id}">${on ? 'Stop watching' : 'Watch'}</button><button class="btn small" type="button" data-x="${t.id}">Save</button><button class="btn small danger" type="button" data-d="${t.id}">Delete</button></div>`; }).join('') : '';
+    return `<div class="take"><div><b>Run ${n}</b> · ${esc(whereAt(t.start))} · ${fmt(t.dur)}${t.rate !== 1 ? ` · ${Math.round(t.rate*100)}%` : ''}<div class="muted">${esc(new Date(t.created).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</div></div><button class="btn small ${on ? '' : 'primary'}" type="button" data-w="${t.id}" data-icon="circle-play">${on ? 'Stop watching' : 'Watch'}</button><button class="btn small" type="button" data-x="${t.id}" data-icon="download">Save</button><button class="btn small danger" type="button" data-d="${t.id}" data-icon="trash-2">Delete</button></div>`; }).join('') : '';
   box.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => watchTake(cur.takes.find(t => t.id === b.dataset.w))));
   box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => openExport({take:cur.takes.find(t => t.id === b.dataset.x)})));
   box.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', async () => {
@@ -818,6 +820,7 @@ function step(dir){ const t = aud.currentTime || 0, pos = posAt(t); let p = pos.
   if (dir < 0){ const into = t - phraseTime(Math.max(1,p)); p = (p >= 1 && into > beatLen()*0.5) ? p : p - 1; } else p = p + 1;
   if (p < 1) seek(0); else seek(phraseTime(p) + 0.001); }
 $('prevBtn').addEventListener('click', () => step(-1)); $('nextBtn').addEventListener('click', () => step(1));
+if (window.SControls) SControls.knob(document.querySelector('.seg[aria-label="Speed"]'), {size:70});
 document.querySelectorAll('input[name="speed"]').forEach(r => r.addEventListener('change', e => { UI.rate = parseFloat(e.target.value); aud.playbackRate = UI.rate; aud.preservesPitch = true; aud.webkitPreservesPitch = true; vid.playbackRate = UI.rate; $('speedBadge').hidden = UI.rate === 1; $('speedBadge').textContent = `${Math.round(UI.rate*100)}%`; }));
 $('coBtn').addEventListener('click', () => { UI.countoff = !UI.countoff; $('coBtn').setAttribute('aria-pressed', String(UI.countoff)); });
 $('vidBtn').addEventListener('click', () => { UI.vidOn = !UI.vidOn; if (!UI.vidOn) vid.pause(); placeFloor(); });

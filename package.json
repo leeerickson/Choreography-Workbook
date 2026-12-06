@@ -19,7 +19,7 @@
     "pack:win": "electron-builder --win --x64 --dir --publish never",
     "dist": "npm run pack:win && node build/stamp-exe.js && electron-builder --win --x64 --prepackaged dist/win-unpacked --publish never",
     "test": "node test/smoke.js && node test/update-test.js && node test/film-test.js",
-    "sync-core": "node -e \"['stagecore.js','songcore.js','theme.css'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
+    "sync-core": "node -e \"['stagecore.js','songcore.js','theme.css','icons.js','controls.js'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
     "dist:portable": "npm run pack:win && node build/stamp-exe.js && electron-builder --win portable zip --x64 --prepackaged dist/win-unpacked --publish never",
     "dist:mac": "electron-builder --mac --publish never"
   },
@@ -29,9 +29,10 @@
   "devDependencies": {
     "electron": "33.2.1",
     "electron-builder": "25.1.8",
-    "resedit": "^1.7.2",
+    "lucide-static": "0.469.0",
     "mp4-muxer": "^5.1.3",
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "resedit": "^1.7.2"
   },
   "build": {
     "appId": "app.choreographyworkbook.desktop",
