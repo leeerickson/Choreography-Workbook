@@ -15,6 +15,23 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/**/*.gradle*
+            mobile/android/**/gradle-wrapper.properties
+      # Maven Central sometimes turns builds away ("429 Too Many Requests"). Look in Google's copy of it first,
+      # for every part of the build, including Capacitor's own build script.
+      - name: Use Google's mirror of Maven Central first
+        working-directory: .
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          allprojects {
+            buildscript { repositories { maven { url mirror } } }
+            repositories { maven { url mirror } }
+          }
+          GRADLE
       - uses: actions/setup-node@v4
         with:
           node-version: 22
