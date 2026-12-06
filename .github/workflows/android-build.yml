@@ -21,6 +21,8 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
+      - name: Stamp the version and build number (the app compares them with new releases)
+        run: echo "{\"version\":\"$(node -p "require('./package.json').version")\",\"build\":${{ github.run_number }},\"platform\":\"android\"}" > www/build-info.json
       - run: npm run sync
       - name: Test the player and the editor in Chrome's engine on a phone-sized screen
         run: |
@@ -28,6 +30,7 @@ jobs:
           npx playwright install --with-deps chromium
           node test/player-test.js
           node test/editor-test.js
+          node test/update-test.js
       - name: Build the APK
         working-directory: mobile/android
         env:

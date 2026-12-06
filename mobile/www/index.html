@@ -227,8 +227,10 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       <button class="btn" id="demoBtn" data-icon="sparkles" type="button">Try the demo</button>
     </div>
   </div>
+  <div class="banner" id="appUpd" hidden><span id="appUpdText"></span><button class="btn small primary" id="appUpdGo" data-icon="download" type="button">Download</button><button class="btn small" id="appUpdLater" type="button">Later</button></div>
   <div id="songs"></div>
   <p class="foot" id="libFoot">Files you open stay on this device. Nothing is uploaded.</p>
+  <div class="row foot" id="updRow" hidden><label class="row" style="gap:8px"><input type="checkbox" id="updChk" checked> Check for new versions</label><button class="btn small" id="updNow" data-icon="refresh-cw" type="button">Check now</button><span id="updMsg"></span></div>
 </section>
 
 <!-- PLAYER -->
@@ -1494,6 +1496,49 @@ function frame(){
   drawTimeline(t); lastT = t; needDraw = false;
 }
 
+/* ---------- updates (Android) ----------
+   Like the desktop app: the Android app looks at the GitHub releases for a newer android-v<version>-build<n> with an
+   .apk. Download opens it in the phone's browser; opening the downloaded file installs it over this one, and the
+   numbers on the phone stay. The build machine writes build-info.json with this copy's version and build. */
+const UPDATE_REPO = 'leeerickson/Choreography-Workbook';
+const verNum = v => String(v || '').split('.').map(n => +n || 0).reduce((a, n) => a*1000 + n, 0);
+let appUpdUrl = '';
+const isAndroidApp = () => { const c = window.Capacitor; return !!(c && c.getPlatform && c.getPlatform() === 'android'); };
+async function checkAppUpdate(byHand){
+  let info; try { info = await (await fetch('build-info.json', {cache:'no-store'})).json(); } catch(e){ return; }
+  if (!info || !info.version) return;
+  const say = m => { $('updMsg').textContent = m; if (byHand) toast(m); };
+  try {
+    const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=30`, {headers:{Accept:'application/vnd.github+json'}, cache:'no-store'});
+    if (!res.ok){ say(res.status === 403 ? 'GitHub is busy; it checks again later.' : `GitHub answered ${res.status}.`); return; }
+    let best = null;
+    for (const r of await res.json()){
+      const m = /^android-v([\d.]+)-build(\d+)$/.exec(r.tag_name || ''), apk = m && !r.draft && (r.assets || []).find(a => /\.apk$/i.test(a.name));
+      if (!apk) continue;
+      const c = {v:verNum(m[1]), b:+m[2], version:m[1], build:+m[2], url:apk.browser_download_url};
+      if (!best || c.v > best.v || (c.v === best.v && c.b > best.b)) best = c;
+    }
+    const mine = {v:verNum(info.version), b:+info.build || 0};
+    if (!best || !(best.v > mine.v || (best.v === mine.v && mine.b && best.b > mine.b))){ say(`You have the newest version (${info.version}).`); return; }
+    appUpdUrl = best.url; $('updMsg').textContent = `Version ${best.version} is available.`;
+    $('appUpdText').textContent = `A new version of Workbook Player is out: ${best.version} (build ${best.build}). You have ${info.version}${info.build ? ` (build ${info.build})` : ''}.`;
+    $('appUpd').hidden = false;
+  } catch(e){ say("Couldn't reach GitHub to check for a new version."); }
+}
+$('appUpdGo').addEventListener('click', () => { if (!appUpdUrl) return; toast('Downloading… When it finishes, open the file to install. Your numbers stay on the phone.'); location.href = appUpdUrl; });
+$('appUpdLater').addEventListener('click', () => { $('appUpd').hidden = true; });
+$('updNow').addEventListener('click', () => checkAppUpdate(true));
+$('updChk').addEventListener('change', e => { try { localStorage.setItem('updOn', e.target.checked ? '1' : '0'); } catch(_){} });
+function startUpdates(){
+  if (!isAndroidApp()) return;   // iPhone and the web player get new versions another way
+  $('updRow').hidden = false;
+  let on = true; try { on = localStorage.getItem('updOn') !== '0'; } catch(_){}
+  $('updChk').checked = on;
+  const delay = +(new URLSearchParams(location.search).get('upd') || 15000);
+  setTimeout(() => { if ($('updChk').checked) checkAppUpdate(false); }, delay);
+  setInterval(() => { if ($('updChk').checked) checkAppUpdate(false); }, 6*3600*1000);
+}
+
 /* ---------- start ---------- */
 (async () => {
   readColors();
@@ -1510,6 +1555,7 @@ function frame(){
   }
   await renderLib();
   requestAnimationFrame(frame);
+  startUpdates();
   const fileUrl = q.get('file');
   if (fileUrl){
     try {

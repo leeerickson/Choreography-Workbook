@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Dance Player
  * Description:       Show a Choreographers Workbook .dance file on any page: the counts, notes, formations, props and music play together, just like the Workbook Player app. Add the Dance Player block, or the [dance_player] shortcode.
- * Version:           0.5.1
+ * Version:           0.6.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Choreographers Workbook
@@ -15,7 +15,121 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DANCE_PLAYER_VERSION', '0.5.1' );
+define( 'DANCE_PLAYER_VERSION', '0.6.0' );
+define( 'DANCE_PLAYER_UPDATE_REPO', 'leeerickson/Choreography-Workbook' );
+
+/*
+ * Updates. New versions are published on GitHub as releases tagged wordpress-v<version>-build<n> with a
+ * dance-player-<version>.zip. WordPress asks about updates twice a day; this answers from those releases, so new
+ * versions appear under Dashboard > Updates and Plugins with "Update now", and WordPress's auto-updates work.
+ */
+function dance_player_latest_release() {
+	$cached = get_site_transient( 'dance_player_release' );
+	if ( false !== $cached ) {
+		return $cached ? $cached : null;
+	}
+	$res  = wp_remote_get(
+		'https://api.github.com/repos/' . DANCE_PLAYER_UPDATE_REPO . '/releases?per_page=30',
+		array(
+			'timeout' => 10,
+			'headers' => array(
+				'Accept'     => 'application/vnd.github+json',
+				'User-Agent' => 'Dance-Player-WordPress',
+			),
+		)
+	);
+	$best = null;
+	if ( ! is_wp_error( $res ) && 200 === (int) wp_remote_retrieve_response_code( $res ) ) {
+		$list = json_decode( wp_remote_retrieve_body( $res ), true );
+		foreach ( (array) $list as $r ) {
+			if ( ! empty( $r['draft'] ) || ! isset( $r['tag_name'] ) || ! preg_match( '/^wordpress-v([0-9.]+)-build([0-9]+)$/', $r['tag_name'], $m ) ) {
+				continue;
+			}
+			$zip = '';
+			foreach ( (array) ( isset( $r['assets'] ) ? $r['assets'] : array() ) as $a ) {
+				if ( isset( $a['name'], $a['browser_download_url'] ) && preg_match( '/^dance-player-[0-9.]+\.zip$/', $a['name'] ) ) {
+					$zip = $a['browser_download_url'];
+				}
+			}
+			if ( ! $zip ) {
+				continue;
+			}
+			if ( ! $best || version_compare( $m[1], $best['version'], '>' ) || ( $m[1] === $best['version'] && (int) $m[2] > $best['build'] ) ) {
+				$best = array(
+					'version' => $m[1],
+					'build'   => (int) $m[2],
+					'zip'     => $zip,
+					'page'    => isset( $r['html_url'] ) ? $r['html_url'] : '',
+					'notes'   => isset( $r['body'] ) ? $r['body'] : '',
+					'date'    => isset( $r['published_at'] ) ? $r['published_at'] : '',
+				);
+			}
+		}
+	}
+	set_site_transient( 'dance_player_release', $best ? $best : array(), $best ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS );
+	return $best;
+}
+add_filter(
+	'pre_set_site_transient_update_plugins',
+	function ( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
+			return $transient;
+		}
+		$file = plugin_basename( __FILE__ );
+		$r    = dance_player_latest_release();
+		$item = (object) array(
+			'id'           => 'dance-player',
+			'slug'         => 'dance-player',
+			'plugin'       => $file,
+			'new_version'  => DANCE_PLAYER_VERSION,
+			'url'          => '',
+			'package'      => '',
+			'requires_php' => '7.4',
+		);
+		if ( $r && version_compare( $r['version'], DANCE_PLAYER_VERSION, '>' ) ) {
+			$item->new_version = $r['version'];
+			$item->package     = $r['zip'];
+			$item->url         = $r['page'];
+			$transient->response[ $file ] = $item;
+			unset( $transient->no_update[ $file ] );
+		} else {
+			$transient->no_update[ $file ] = $item; // lets WordPress offer "Enable auto-updates"
+		}
+		return $transient;
+	}
+);
+add_filter(
+	'plugins_api',
+	function ( $result, $action, $args ) {
+		if ( 'plugin_information' !== $action || empty( $args->slug ) || 'dance-player' !== $args->slug ) {
+			return $result;
+		}
+		$r = dance_player_latest_release();
+		if ( ! $r ) {
+			return $result;
+		}
+		return (object) array(
+			'name'          => 'Dance Player',
+			'slug'          => 'dance-player',
+			'version'       => $r['version'],
+			'author'        => 'Choreographers Workbook',
+			'download_link' => $r['zip'],
+			'homepage'      => $r['page'],
+			'requires'      => '5.8',
+			'requires_php'  => '7.4',
+			'last_updated'  => $r['date'],
+			'sections'      => array( 'changelog' => wpautop( esc_html( $r['notes'] ) ) ),
+		);
+	},
+	10,
+	3
+);
+add_action(
+	'upgrader_process_complete',
+	function () {
+		delete_site_transient( 'dance_player_release' );
+	}
+);
 
 /*
  * .dance files are zip files. Let people who can upload media add them to the Media Library.

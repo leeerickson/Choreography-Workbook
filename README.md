@@ -24,7 +24,7 @@ A desktop app for dance teachers, choreographers and dancers to build, rehearse,
 - **Make a video.** Save an MP4 of the formations moving to the music, with the count, the note for each 8-count and the timeline (Share & print tab, or Ctrl+Shift+V). Choose 16:9 landscape or 9:16 portrait, the whole song or some sections, 100/90/75/50/25% speed (the music keeps its pitch), audience, dancer or 3D view, highlight one dancer and their path, and include the choreography video picture-in-picture. Videos are drawn frame by frame, which is usually faster than real time.
 - **Share.** Save a `.dance` file (Ctrl+S) and send it like any attachment. The other teacher opens it with Ctrl+O, or by double-clicking it if they used the installer.
 - **Updates.** Like the Recital Show Player, the app checks this repository's Releases for a newer build for your computer (20 seconds after it starts, then every 6 hours; never while music plays). A banner offers Download and Install: Install saves your work, closes the app and runs the installer (on a Mac it opens the .dmg; a portable copy shows the new file). Help → Check for updates checks straight away, and the library has an on/off switch.
-- **Look.** The desktop app, the phone app and the WordPress player share the Streaming Idiot plugin look (`app/theme.css`, copied to `mobile/www/` by `npm run sync-core`).
+- **Look.** The desktop app, the phone app and the WordPress player share the Streaming Idiot plugin look (`app/theme.css`), Lucide icons (`app/icons.js`, built by `build/make-icons.js`) and plugin-style controls such as the speed knob (`app/controls.js`); `npm run sync-core` copies them to `mobile/www/`.
 - **Sync by file.** Every number keeps a permanent ID. When a `.dance` file of a number you already have comes back (from a phone or another teacher), opening it updates your copy instead of adding a second one. If it was changed in both places since they last matched, the app asks: replace yours, or keep both. This works without accounts or the internet, and doesn't depend on the devices' clocks agreeing.
 
 ## The `.dance` file
@@ -108,6 +108,8 @@ Projects are stored in the app's own folder (`%APPDATA%\Choreography Workbook`, 
   - **New number from a song** in the list starts from music on the phone: the beat, count 1 and sections are found for you.
   - **Send** saves a `.dance` file (with or without the music and video) through the share sheet. Files that come back update the number in place (sync by file, as on the desktop).
   - On tablets (880 px and wider) the player uses two columns.
+- **Updates (Android):** the app checks this repository's releases for a newer APK 15 seconds after it starts and every 6 hours, and offers it in a banner; Download opens it, and opening the downloaded file installs it over the old one, keeping your numbers. "Check for new versions" in the list turns it off. (The iPhone app will get its updates from Apple once it's on TestFlight or the App Store.)
+- **Updates (WordPress):** new versions of the Dance Player plugin appear under Dashboard → Updates and Plugins with "Update now", and WordPress's auto-updates work, straight from this repository's releases.
 - speeds down to 25% for slow motion
 - the video, if the file includes it, locked to the music, with mirror
 - if the file came without music, add your own copy of the song

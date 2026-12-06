@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.log
 app/build-info.json
+mobile/www/build-info.json

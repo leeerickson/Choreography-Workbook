@@ -33,6 +33,21 @@ jobs:
           echo "PAGE_FILE=http://localhost:8888/?page_id=$P1" >> "$GITHUB_ENV"
           echo "PAGE_BLOCK=http://localhost:8888/?page_id=$P2" >> "$GITHUB_ENV"
           echo "PAGE_OPEN=http://localhost:8888/?page_id=$P3" >> "$GITHUB_ENV"
+      - name: Test that WordPress finds a newer version on GitHub (a pretend release)
+        working-directory: wordpress-plugin
+        run: |
+          OUT=$(npx --yes @wordpress/env@10.29.0 run cli wp eval '
+            add_filter("pre_http_request", function($pre, $args, $url){
+              if (strpos($url, "api.github.com") === false) return $pre;
+              return array("response" => array("code" => 200, "message" => "OK"), "headers" => array(), "cookies" => array(), "body" => json_encode(array(
+                array("tag_name" => "wordpress-v9.9.9-build3", "html_url" => "https://example.com/r", "assets" => array(array("name" => "dance-player-9.9.9.zip", "browser_download_url" => "https://example.com/dance-player-9.9.9.zip"))),
+                array("tag_name" => "android-v9.9.9-build3", "html_url" => "https://example.com/a", "assets" => array()))));
+            }, 10, 3);
+            delete_site_transient("dance_player_release"); delete_site_transient("update_plugins"); wp_update_plugins();
+            $t = get_site_transient("update_plugins"); $r = isset($t->response["dance-player/dance-player.php"]) ? $t->response["dance-player/dance-player.php"] : null;
+            echo $r ? "UPDATE " . $r->new_version . " " . $r->package : "NONE";' 2>&1 | tr -d '\r')
+          echo "$OUT"
+          echo "$OUT" | grep -q "UPDATE 9.9.9 https://example.com/dance-player-9.9.9.zip"
       - name: Test the pages in a browser
         run: |
           mkdir -p shots
