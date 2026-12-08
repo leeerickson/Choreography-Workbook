@@ -185,7 +185,12 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 @keyframes pop{from{transform:scale(1.25); opacity:.4} to{transform:scale(1); opacity:1}}
 @media (prefers-reduced-motion: reduce){ .countoff.pop{animation:none} }
 .timeline{display:block; width:100%; height:56px; border-radius:12px; border:1px solid var(--line); background:var(--surface); touch-action:none; margin-bottom:10px}
-.transport{display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; margin-bottom:10px}
+.transport{display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; margin-bottom:0}
+.dock{position:sticky; bottom:0; z-index:20; margin:0 -14px 10px; padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 92%, transparent) 14px, var(--bg) 40px);
+  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
+.dock .timeline{margin-bottom:8px}
+body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 .tbtns{display:flex; align-items:center; gap:10px}
 .play{width:64px; height:64px; border-radius:50%; border:none; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; cursor:pointer}
 .play:disabled{opacity:.4}
@@ -306,6 +311,8 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <div class="note-next" id="noteNext"></div>
   </div>
 
+  <!-- the timeline and play controls stay pinned to the bottom of the screen while the rest scrolls -->
+  <div class="dock" id="dock">
   <canvas id="timeline" class="timeline" aria-label="Song timeline. Tap or drag to jump."></canvas>
 
   <div class="transport">
@@ -316,6 +323,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     </div>
     <span></span>
     <div class="tnow"><b id="tWhere">Lead-in</b><span><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span></div>
+  </div>
   </div>
 
   <div class="row speedrow" style="margin-bottom:12px">

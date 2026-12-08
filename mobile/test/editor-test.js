@@ -92,7 +92,9 @@ function makeSong(file){
   await page.click('#nextBtn'); await page.click('#nextBtn'); await page.waitForTimeout(150);
   await page.click('#eStrip [data-add]'); await page.waitForTimeout(200);
   ok((await page.$$('#eStrip [data-at]')).length === 2, 'a second formation is added');
+  await page.$eval('#stageSvg', s => s.scrollIntoView({ block: 'start' })); await page.waitForTimeout(100);
   await page.click(`#stageSvg [data-id="${ids[2]}"]`); await page.waitForTimeout(100);
+  Object.assign(box, await page.$eval('#stageSvg', s => { const r = s.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }));   // the page may have scrolled
   await page.mouse.click(box.x + box.w*0.75, box.y + box.h*0.35); await page.waitForTimeout(150);
   const hd = await page.$('#stageSvg [data-handle]'); ok(!!hd, 'the selected dancer gets a curve handle on their path');
   const hb = await hd.boundingBox();
