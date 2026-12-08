@@ -138,7 +138,7 @@
   'Say the counts out loud: the count-off and every count while the music plays': 'Dice los tiempos en voz alta: la cuenta previa y cada tiempo mientras suena la música',
   'Voice…': 'Voz…', 'Voice': 'Voz', 'Voice settings': 'Ajustes de voz',
   'Choose the voice, or record your own': 'Elige la voz o graba la tuya',
-  'Built-in voice (English)': 'Voz incorporada (inglés)',
+  'Built-in voice (English)': 'Voz incorporada (inglés)', 'Built-in voice (English, woman)': 'Voz incorporada (inglés, mujer)', 'Built-in voice (English, man)': 'Voz incorporada (inglés, hombre)',
   'Voz incorporada (español)': 'Voz incorporada (español)',
   'My own voice': 'Mi propia voz',
   'My own voice (record it first)': 'Mi propia voz (grábala primero)',

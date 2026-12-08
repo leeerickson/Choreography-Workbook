@@ -1,21 +1,24 @@
 /* Spoken counts, shared by the desktop app (app/voice.js) and the phone app (mobile/www/voice.js; npm run sync-core).
 
-   SVoice.load(ac, which)      which = 'en' | 'es' | 'mine'. Gets the sounds for counts 1 to 12 ready.
+   SVoice.load(ac, which)      which = 'en' | 'es' (woman) | 'enM' | 'esM' (man) | 'mine'. Gets the sounds for counts 1 to 12 ready.
    SVoice.say(ac, n, when, gap) says count n at AudioContext time `when`; gap = seconds to the next count (falls back to a click if there's no sound).
    SVoice.setMine(buffers)     your own recorded counts (AudioBuffers, index 0 = "one").
    SVoice.split(buffer, n)     cuts one recording of someone saying "one, two, three…" into n separate counts, by
                                the quiet gaps between the words. Returns n AudioBuffers, or null if it can't find n.
-   The built-in English and Spanish voices are recordings made with Higgsfield (ElevenLabs), cut into counts by build/make-voice.sh into app/voice-data.js. */
+   The built-in voices are recordings made with Higgsfield (ElevenLabs), cut into counts by build/make-voice.sh into
+   app/voice-data.js, with a faster copy of each word at the same pitch for quick tempos (never sped up by changing pitch). */
 (function (root) {
   'use strict';
-  const bufs = { en: null, es: null, mine: null };
+  const VOICES = ['en', 'enM', 'es', 'esM'], bufs = { mine: null };
   let which = 'en';
+  const known = w => w === 'mine' || VOICES.includes(w);
   function b64ToAb(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
   const decode = (ac, ab) => new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
   async function load(ac, w) {
-    which = w || 'en';
-    if (which === 'mine' || bufs[which] || !root.SVoiceData) return ready();
-    try { bufs[which] = await Promise.all(root.SVoiceData[which].map(b => decode(ac, b64ToAb(b)))); } catch (e) { bufs[which] = null; }
+    which = known(w) ? w : 'en';
+    if (which === 'mine' || bufs[which] || !root.SVoiceData || !root.SVoiceData[which]) return ready();
+    const get = k => root.SVoiceData[k] ? Promise.all(root.SVoiceData[k].map(b => decode(ac, b64ToAb(b)))) : null;
+    try { const [n, f] = await Promise.all([get(which), get(which + 'F')]); bufs[which] = n; bufs[which + 'F'] = f; } catch (e) { bufs[which] = null; }
     return ready();
   }
   const ready = () => !!(bufs[which] && bufs[which].length);
@@ -25,19 +28,20 @@
     g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.13, when + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.06);
     o.connect(g).connect(ac.destination); o.start(when); o.stop(when + 0.08);
   }
-  // gap (optional): seconds until the next count. A word longer than that is sped up a little (up to 1.4×) so the
-  // counts don't pile up at fast tempos, and each word fades out as the next one starts.
+  // gap (optional): seconds until the next count. If the word wouldn't finish in time, the faster copy is used (same
+  // pitch, so the voice stays natural), and each word fades out as the next one starts.
   let last = null;
   function say(ac, n, when, gap) {
     const L = bufs[which]; when = Math.max(when || 0, ac.currentTime);
-    const b = L && L[(n - 1) % L.length];
+    let b = L && L[(n - 1) % L.length];
     if (!b) { click(ac, when, n === 1); return null; }
+    const LF = bufs[which + 'F'], fast = LF && LF[(n - 1) % LF.length];
+    if (gap > 0 && b.duration > gap * 0.92 && fast) b = fast;
     const s = ac.createBufferSource(), g = ac.createGain(), vol = which === 'mine' ? 1 : 0.9; s.buffer = b;
-    if (gap > 0 && b.duration > gap * 0.92) s.playbackRate.value = Math.min(1.4, b.duration / (gap * 0.92));
     g.gain.setValueAtTime(vol, when);
     if (last && last.end > when) { try { last.g.gain.setValueAtTime(last.vol, Math.max(ac.currentTime, when - 0.03)); last.g.gain.linearRampToValueAtTime(0, when); } catch (_) {} }
     s.connect(g).connect(ac.destination); s.start(when);
-    last = { g, vol, end: when + b.duration / s.playbackRate.value };
+    last = { g, vol, end: when + b.duration };
     return s;
   }
   // Cut a recording of "one, two, …" into n words at the quiet gaps.
@@ -78,7 +82,7 @@
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function panelHtml(o) {
     const n = o.count();
-    return `<div class="vc"><div class="vc-row"><select id="vcWhich" aria-label="Voice"><option value="en">Built-in voice (English)</option><option value="es">Voz incorporada (español)</option><option value="mine" ${bufs.mine ? '' : 'disabled'}>My own voice${bufs.mine ? '' : ' (record it first)'}</option></select>
+    return `<div class="vc"><div class="vc-row"><select id="vcWhich" aria-label="Voice"><option value="en">Built-in voice (English, woman)</option><option value="enM">Built-in voice (English, man)</option><option value="es">Voz incorporada (español, mujer)</option><option value="esM">Voz incorporada (español, hombre)</option><option value="mine" ${bufs.mine ? '' : 'disabled'}>My own voice${bufs.mine ? '' : ' (record it first)'}</option></select>
       <button class="btn small" id="vcTest" data-icon="volume-2" type="button">Hear it</button></div>
       <p class="muted vc-help">Record your own: click <b>Record my counts</b>, then say ${esc(Array.from({ length: n }, (_, i) => i + 1).join(', '))} with a short gap between each, and click Stop.</p>
       <div class="vc-row"><button class="btn small" id="vcRec" data-icon="circle-stop" type="button">Record my counts</button><span class="muted" id="vcMsg"></span></div></div>`;
@@ -109,7 +113,7 @@
   // On start: your saved recording and the voice you chose last time.
   async function init(o) {
     try { const m = await o.getMeta('voiceMine', null); if (m && m.length) setMine(m.map(unpack)); } catch (_) {}
-    let w = root.SI18N && root.SI18N.lang === 'es' ? 'es' : 'en'; try { w = localStorage.getItem('voiceWhich') || w; } catch (_) {}
+    let w = root.SI18N && root.SI18N.lang === 'es' ? 'es' : 'en'; try { const v = localStorage.getItem('voiceWhich'); if (known(v)) w = v; } catch (_) {}
     which = w === 'mine' && !bufs.mine ? 'en' : w;
   }
   root.SVoice = { panelHtml, bindPanel, init, decode, load, say, click, setMine, split, pack, unpack, ready, get which() { return which; }, hasMine: () => !!bufs.mine };

@@ -175,7 +175,11 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   // spoken counts: both built-in voices load, and a recording of someone saying the counts is cut into words
   const vc = await page.evaluate(async () => {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const man = await SVoice.load(ac, 'enM') && await SVoice.load(ac, 'esM');
     const en = await SVoice.load(ac, 'en'), es = await SVoice.load(ac, 'es');
+    // at a fast tempo the faster copy of the word is used, never a pitch change
+    await SVoice.load(ac, 'en'); const quick = SVoice.say(ac, 7, ac.currentTime + 0.05, 0.3), slow = SVoice.say(ac, 7, ac.currentTime + 0.5, 2);
+    const natural = quick.playbackRate.value === 1 && quick.buffer.duration < slow.buffer.duration && quick.buffer.duration < 0.3 / 0.92 + 0.15;
     // a pretend recording: the eight English words with half a second of quiet between them
     await SVoice.load(ac, 'en'); const words = await Promise.all(SVoiceData.en.slice(0, 8).map(b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return SVoice.decode(ac, u.buffer); }));
     const sr = words[0].sampleRate, gap = Math.round(sr * 0.5), len = words.reduce((a, w) => a + w.length + gap, gap), buf = new AudioBuffer({length:len, sampleRate:sr, numberOfChannels:1}), d = buf.getChannelData(0);
@@ -184,9 +188,11 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
     let found = 0; for (let n = 2; n <= 16 && !found; n++) if (SVoice.split(buf, n)) found = n;   // for the failure message
     const lens = words.map(w => Math.round(w.duration * 1000));
     const back = parts && SVoice.unpack(SVoice.pack(parts[0]));
-    return {en, es, parts: parts ? parts.length : 0, wrong, back: back ? back.length > 1000 : false, found, sr, ctx: ac.sampleRate, lens};
+    return {man, natural, en, es, parts: parts ? parts.length : 0, wrong, back: back ? back.length > 1000 : false, found, sr, ctx: ac.sampleRate, lens};
   });
   ok(vc.en && vc.es, 'the built-in English and Spanish counting voices load');
+  ok(vc.man, "the man's voice loads in English and Spanish");
+  ok(vc.natural, 'at fast tempos a word switches to its faster copy and keeps its natural pitch');
   ok(vc.parts === 8 && vc.wrong === null && vc.back, 'a recording of "one … eight" is cut into 8 counts (and a wrong number is refused)' + (vc.parts === 8 ? '' : ` [${JSON.stringify(vc)}]`));
   await page.click('.song [data-a="open"] >> nth=0'); await page.waitForTimeout(600);
   await page.evaluate(() => { window.__said = []; const s = SVoice.say; SVoice.say = (ac, n, w) => { window.__said.push(n); return s(ac, n, w); }; });
@@ -195,7 +201,7 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   ok(said.length >= 6 && said.slice(0, 6).join(',') === '5,6,7,8,1,2', `Spoken counts says the count-off and keeps counting (${said.join(',')})`);
   await page.click('#voiceBtn');
   await page.click('#voiceSetBtn'); await page.waitForTimeout(150);
-  ok((await page.textContent('#eTitle')) === 'Spoken counts' && (await page.$$('#vcWhich option')).length === 3, 'Voice… lets you choose the voice or record your own');
+  ok((await page.textContent('#eTitle')) === 'Spoken counts' && (await page.$$('#vcWhich option')).length === 5, 'Voice… lets you choose the voice or record your own');
   await page.click('#eClose');
 
   // Español: the library, player and sheets switch over; dancer names and notes stay as written
