@@ -82,7 +82,14 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   ok((await page.$$('#stageSvg .st-dyn ellipse, #stageSvg .st-dyn rect')).length >= 2, 'chairs are on stage in the Bridge');
   ok((await page.textContent('#cue')).includes('Zoe'), 'follow a dancer shows their spot');
   await page.click('#repGo');
+  ok(await page.isVisible('#cueSheetBtn'), 'following a dancer offers My cue sheet');
+  await page.click('#cueSheetBtn'); await page.waitForTimeout(200);
+  ok((await page.textContent('#eTitle')).includes("Zoe's cue sheet") && (await page.$$('#eBody .cs-item svg')).length >= 3, 'the cue sheet lists every formation with a small stage picture');
+  if (shots) await page.screenshot({ path: path.join(shots, `cuesheet-${ENGINE}.png`) });
+  await page.click('#eBody .cs-item >> nth=2'); await page.waitForTimeout(200);
+  ok(await page.$eval('#eSheet', e => e.hidden), 'tapping a formation on the cue sheet jumps there');
   await page.selectOption('#followSel', 'crew'); await page.waitForTimeout(200);
+  ok(!(await page.isVisible('#cueSheetBtn')), 'no cue sheet button for stage crew');
   ok((await page.textContent('#cue')).includes('take Chair A off'), 'stage crew view lists the next prop job');
   await page.evaluate(() => window.scrollTo(0, 99999)); await page.waitForTimeout(150);
   if (shots) await page.screenshot({ path: path.join(shots, `player-bottom-${ENGINE}.png`), fullPage: false });

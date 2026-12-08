@@ -46,6 +46,24 @@ const path = require('path'), fs = require('fs'), os = require('os');
   const size = saved ? fs.statSync(path.join(tmp, saved)).size : 0;
   ok(saved && size > 20000, `the 50% video with counts is saved (${saved}, ${Math.round(size/1024)} KB)`);
   ok(await win.isDisabled('#saveRefBtn'), 'Save video with counts for the choreography video waits until a video is added');
+  // ghost overlay: with a choreography video showing, your run can sit see-through on top of it
+  await win.evaluate(() => { const x = document.getElementById('xSheet'); if (x) x.hidden = true; });
+  await win.evaluate(() => { wbCur.video = {name:'teacher.mp4', offset:0}; document.getElementById('vid').setAttribute('src', 'data:video/mp4;base64,'); });
+  await win.click('.take [data-w]'); await win.waitForTimeout(300);
+  ok(await win.isVisible('#ghostRow') && await win.$eval('#stage', s => s.classList.contains('split')), 'watching a run with the choreography video shows them side by side, with Compare options');
+  await win.click('#ghostRow [data-g="over"]'); await win.waitForTimeout(200);
+  ok(await win.$eval('#stage', s => s.classList.contains('ghost') && !s.classList.contains('split')) && Math.abs(await win.$eval('#takeVid', v => +getComputedStyle(v).opacity) - 0.5) < 0.01, 'Overlay puts your run see-through on top of the video');
+  await win.fill('#ghostOp', '30'); await win.dispatchEvent('#ghostOp', 'input'); await win.waitForTimeout(100);
+  ok(Math.abs(await win.$eval('#takeVid', v => +getComputedStyle(v).opacity) - 0.3) < 0.01, 'the See-through slider changes how faint your run is');
+  await win.click('#ghostRow [data-g="side"]'); await win.click('.take [data-w]');
+  await win.evaluate(() => { wbCur.video = null; document.getElementById('vid').removeAttribute('src'); });
+  // personal cue sheet in the printout
+  await win.click('[data-tab="share"]'); await win.waitForTimeout(300);
+  const who = await win.$eval('#prCue', s => s.options[2] && s.options[2].text);
+  await win.selectOption('#prCue', {index:2}); await win.waitForTimeout(200);
+  ok(who && (await win.$$('#paper .pcue')).length === 1 && (await win.$$('#paper .pcue-item svg')).length > 0, `the printout can add a personal cue sheet (${who})`);
+  await win.selectOption('#prCue', 'all'); await win.waitForTimeout(200);
+  ok((await win.$$('#paper .pcue')).length === await win.evaluate(() => wbCur.dancers.length), 'Cue sheet for every dancer adds one page each');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await app.close();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -184,6 +184,25 @@
     return out;
   }
 
+  /* ---------- cue sheet picture ----------
+     A small stage for formation i with one dancer picked out (big, coloured, with their path in) and everyone else
+     as small grey dots. light: black on white for paper. */
+  function svgMini(p, i, hl, o) {
+    o = o || {}; const st = stageOf(p), F = p.formations || [], f = F[i]; if (!f) return '';
+    const W = 200, k = Math.min((W - 16) / st.w, 110 / st.d), fw = st.w * k, fh = st.d * k, x0 = (W - fw) / 2, y0 = 6, H = y0 + fh + 16;
+    const X = x => W / 2 + x * k, Y = y => y0 + fh - y * k, c = o.light ? { floor: '#F6F7F9', edge: '#9097A6', line: '#DADDE4', dot: '#B8BDC9', ink: '#15171C', txt: '#4A5060' } : { floor: '#262B3B', edge: '#3A4157', line: '#323850', dot: '#5A6180', ink: '#F3F4FA', txt: '#9CA3BF' };
+    let h = `<svg viewBox="0 0 ${W} ${H.toFixed(1)}" role="img" aria-label="${esc(f.name)}"><rect x="${x0}" y="${y0}" width="${fw}" height="${fh}" rx="2" fill="${c.floor}" stroke="${c.edge}"/>`;
+    h += `<line x1="${X(0)}" y1="${y0}" x2="${X(0)}" y2="${y0 + fh}" stroke="${c.line}" stroke-dasharray="3 2"/><text x="${W / 2}" y="${(H - 4).toFixed(1)}" text-anchor="middle" font-size="7" letter-spacing="1.2" fill="${c.txt}" font-family="Inter, sans-serif">AUDIENCE</text>`;
+    (p.dancers || []).forEach(d => { const q = f.pos[d.id]; if (!q || d.id === hl) return; h += `<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="3.4" fill="${c.dot}"/>`; });
+    const d = (p.dancers || []).find(x => x.id === hl), q = d && f.pos[hl];
+    if (q) {
+      if (i > 0 && F[i - 1].pos[hl]) { const pts = pathPoints(p, i, hl, 16).map(v => `${X(v[0]).toFixed(1)} ${Y(v[1]).toFixed(1)}`); h += `<path d="M${pts.join(' L')}" fill="none" stroke="${d.color}" stroke-width="1.6" stroke-dasharray="3 2" opacity=".9"/>`; }
+      if (usesFacing(p)) { const v = faceVec((f.face && f.face[hl]) || 0), cx = X(q[0]), cy = Y(q[1]); h += `<path d="M${cx + v[0] * 13} ${cy - v[1] * 13}L${cx + v[0] * 8 + v[1] * 3.5} ${cy - v[1] * 8 + v[0] * 3.5}L${cx + v[0] * 8 - v[1] * 3.5} ${cy - v[1] * 8 - v[0] * 3.5}Z" fill="${c.ink}"/>`; }
+      h += `<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="7" fill="${d.color}" stroke="${c.ink}" stroke-width="1.4"/>`;
+    }
+    return h + '</svg>';
+  }
+
   /* ---------- props ---------- */
   const isOn = s => !!(s && s.on);
   function propMoved(a, z) { const A = isOn(a), Z = isOn(z); if (!A && !Z) return false; if (A !== Z) return true; return Math.hypot(a.x - z.x, a.y - z.y) > 0.4 || (a.rot || 0) !== (z.rot || 0); }
@@ -426,6 +445,6 @@
 
   const api = { DEF, STAGE_PRESETS, FLOORS, LABELS, clamp, stageOf, geom, marks, markLabel, spotText, faceText, faceVec, normDeg, usesFacing,
     travelStart, moveWindow, stateAt, pathPoints, midOf, ctrlFromMid, staggerTimings, isOn, propMoved, wingOf, propsAt, insideProp, checkSpacing,
-    palette, svgStatic, svgPath, svgFacing, render3D, imageFor, preloadImage, shade, EASE, TEMPLATES, templatePoints, assignSpots };
+    palette, svgStatic, svgPath, svgFacing, render3D, imageFor, preloadImage, shade, EASE, TEMPLATES, templatePoints, assignSpots, svgMini };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StageCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

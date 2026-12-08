@@ -75,6 +75,14 @@ select{min-height:40px; padding:6px 10px; border:1px solid var(--line); border-r
 .stage video.mirror{transform:scaleX(-1)}
 .stage.split #vid{inset:0 50% 0 0; width:50%; object-fit:cover}
 .stage.split #takeVid{inset:0 0 0 50%; width:50%; object-fit:cover}
+.cuesheet{display:grid; gap:8px}
+.cs-item{display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px; align-items:start; text-align:left; background:var(--panel-2, rgba(255,255,255,.04)); border:1px solid var(--line); border-radius:12px; padding:8px; color:inherit; font:inherit; cursor:pointer}
+.cs-item svg{width:100%; height:auto; display:block}
+.cs-item > span{display:grid; gap:2px; font-size:13.5px}
+.stage.ghost #takeVid{opacity:var(--ghost,.5); z-index:1}
+.stage.ghost .cd{z-index:2}
+.ghostrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; font-size:13px}
+.ghostrow input[type=range]{width:120px}
 .badge.rec{background:#D92D20; color:#fff}
 /* Editing */
 .editbar{position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; gap:2px; overflow-x:auto; background:var(--surface); border-top:1px solid var(--line); padding:6px max(8px, env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
@@ -325,7 +333,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
         <div class="estrip" id="eStrip"></div>
       </div>
     </div></div>
-    <div class="row" id="followRow"><span class="label">Follow</span><select id="followSel" aria-label="Dancer to follow" style="flex:1"></select></div>
+    <div class="row" id="followRow"><span class="label">Follow</span><select id="followSel" aria-label="Dancer to follow" style="flex:1"></select><button class="btn small" id="cueSheetBtn" data-icon="file-text" type="button" hidden>My cue sheet</button></div>
     <div class="cue" id="cue"></div>
   </div>
   <div class="card" id="recCard">
@@ -334,6 +342,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <div class="row" style="margin-bottom:10px"><span class="label">Camera</span>
       <div class="seg" role="radiogroup" aria-label="Which camera films" id="camSeg"><input type="radio" name="cam" id="camFront" value="user" checked><label for="camFront">Front</label><input type="radio" name="cam" id="camBack" value="environment"><label for="camBack">Back</label></div></div>
     <button class="btn primary" id="recBtn" data-icon="camera" type="button" style="width:100%">Record a run</button>
+    <div class="ghostrow" id="ghostRow" hidden><span class="label">Compare</span><span class="view-toggle pills" role="group" aria-label="How to compare"><button type="button" data-g="side" aria-pressed="true">Side by side</button><button type="button" data-g="over" aria-pressed="false" title="Your run see-through on top of the teacher's video">Overlay</button></span><label class="row" id="ghostOpL" hidden style="gap:6px">See-through <input type="range" id="ghostOp" min="15" max="85" value="50" aria-label="How see-through your run is"></label></div>
     <div id="takes"></div>
   </div>
   </div></div>
@@ -646,9 +655,16 @@ document.querySelectorAll('.view-toggle button').forEach(b => b.addEventListener
 function renderFollow(){
   const s = $('followSel');
   s.innerHTML = '<option value="">Everyone</option>' + cur.dancers.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('') + (cur.props.length ? '<option value="crew">Stage crew (props)</option>' : '');
-  s.value = UI.follow; if (s.value !== UI.follow) UI.follow = s.value = '';
+  s.value = UI.follow; if (s.value !== UI.follow) UI.follow = s.value = ''; cueBtnUI();
 }
-$('followSel').addEventListener('change', e => { UI.follow = e.target.value; try { localStorage.setItem('follow:' + cur.id, UI.follow); } catch(_){} needDraw = true; });
+$('followSel').addEventListener('change', e => { UI.follow = e.target.value; try { localStorage.setItem('follow:' + cur.id, UI.follow); } catch(_){} needDraw = true; cueBtnUI(); });
+function cueBtnUI(){ $('cueSheetBtn').hidden = !cur.dancers.some(d => d.id === UI.follow) || !cur.formations.length; }
+$('cueSheetBtn').addEventListener('click', () => openSheet('cues'));
+// The followed dancer's own list: every formation with their spot, when they move, facing, props and notes.
+function cueText(d){ const useFace = SC.usesFacing(cur), out = [`${d.name} · ${cur.title}`];
+  cur.formations.forEach((f, i) => { const p = f.pos[d.id]; if (!p) return; const w = i ? moveWindow(i, d.id) : null;
+    out.push(`${i+1}. ${f.name}: ${i ? `move ${shortBeat(w[0])} to ${shortBeat(w[1])}` : `start, ${shortBeat(f.at)}`}. ${spotText(p[0], p[1])}${useFace ? ', ' + SC.faceText(faceOf(f, d.id)) : ''}.${propJobsFor(d.id, i).map(j => ' Prop: ' + j + '.').join('')}${f.note && f.note.trim() ? ' ' + f.note.trim() : ''}`); });
+  return out.join('\n'); }
 function updateCue(S){
   const box = $('cue'), F = cur.formations, start = S.moving ? S.next : S.idx + 1;
   const job = (who, label) => { for (let j = start; j < F.length; j++){ const jobs = propJobsFor(who, j); if (jobs.length) return `<div style="margin-top:6px"><b>${label}</b> ${esc(jobs.join('; '))}, between ${esc(beatLabel(travelStart(j)))} and ${esc(beatLabel(F[j].at))}.</div>`; } return ''; };
@@ -664,13 +680,30 @@ function updateCue(S){
   box.innerHTML = h + fnote(S.moving ? F[S.next] : F[S.idx]) + job(d.id, 'Prop job:');
 }
 
+
+/* Ghost overlay: your run see-through on top of the teacher's video instead of side by side, so you can see
+   where your arms and timing differ. */
+const GH = {mode:'side', op:50};
+try { GH.mode = localStorage.getItem('ghostMode') === 'over' ? 'over' : 'side'; GH.op = +(localStorage.getItem('ghostOp') || 50) || 50; } catch(_){}
+function ghostUI(both){
+  const row = $('ghostRow'); if (!row) return; row.hidden = !both;
+  row.querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === GH.mode)));
+  $('ghostOpL').hidden = GH.mode !== 'over'; $('ghostOp').value = GH.op;
+  $('stage').style.setProperty('--ghost', (GH.op / 100).toFixed(2));
+}
+document.querySelectorAll('#ghostRow [data-g]').forEach(b => b.addEventListener('click', () => { GH.mode = b.dataset.g; try { localStorage.setItem('ghostMode', GH.mode); } catch(_){} placeFloor(); }));
+$('ghostOp').addEventListener('input', e => { GH.op = +e.target.value; try { localStorage.setItem('ghostOp', String(GH.op)); } catch(_){} $('stage').style.setProperty('--ghost', (GH.op / 100).toFixed(2)); });
+
 /* Formation goes in the top area when there's no video showing; otherwise in its card. */
 function placeFloor(){
   const has = cur && (cur.formations.length > 0 || UI.editing), showRef = !UI.editing && UI.hasVideo && UI.vidOn, showTake = !UI.editing && !!(UI.compare || UI.rec), anyVid = showRef || showTake, inStage = has && !anyVid;
   (inStage ? $('stageFloorSlot') : $('cardFloorSlot')).appendChild($('floorBox'));
   $('stage').classList.toggle('has-floor', !!inStage);
   $('stage').classList.toggle('has-video', !!anyVid);
-  $('stage').classList.toggle('split', !!(showRef && showTake));
+  const both = !!(showRef && showTake && UI.compare), over = both && GH.mode === 'over';
+  $('stage').classList.toggle('split', !!(showRef && showTake) && !over);
+  $('stage').classList.toggle('ghost', over);
+  ghostUI(both);
   vid.hidden = !showRef; takeVid.hidden = !showTake;
   $('vidBtn').textContent = UI.vidOn ? (has ? 'Show formation' : 'Hide video') : 'Show video';
   $('vidBtn').setAttribute('aria-pressed', String(!UI.vidOn));
@@ -1268,6 +1301,23 @@ const SHEETS = {
         if (!a || !a.sections || a.sections.length < 2){ box.innerHTML = '<p class="muted">No clear changes found in this song. Add sections by hand.</p>'; return; }
         box.innerHTML = `<ol style="margin:8px 0; padding-left:20px">${a.sections.map(x => `<li>${esc(x.name)} <span class="muted">from ${word()} ${x.start}</span></li>`).join('')}</ol><div class="srow"><button class="btn small primary" type="button" id="sUse">Use these sections</button></div>`;
         on(box, '#sUse', 'click', () => change(() => { cur.sections = a.sections; })); });
+    }
+  },
+  cues: {
+    title: () => { const d = cur.dancers.find(x => x.id === UI.follow); return d ? `${d.name}'s cue sheet` : 'Cue sheet'; },
+    html: () => {
+      const d = cur.dancers.find(x => x.id === UI.follow); if (!d) return '<p class="muted">Choose yourself under Follow first.</p>';
+      const useFace = SC.usesFacing(cur); let h = '<div class="cuesheet">';
+      cur.formations.forEach((f, i) => { const p = f.pos[d.id]; if (!p) return; const w = i ? moveWindow(i, d.id) : null;
+        h += `<button class="cs-item" type="button" data-at="${f.at}">${SC.svgMini(cur, i, d.id)}<span><b>${i+1}. ${esc(f.name)}</b><span class="muted">${esc(i ? `Move ${shortBeat(w[0])} → ${shortBeat(w[1])}${f.paths && f.paths[d.id] ? ' · curved' : ''}` : `Start · ${shortBeat(f.at)}`)}</span>
+          <span>${esc(spotText(p[0], p[1]))}${useFace ? ', ' + esc(SC.faceText(faceOf(f, d.id))) : ''}</span>${propJobsFor(d.id, i).map(j => `<span class="muted">Prop: ${esc(j)}</span>`).join('')}${f.note && f.note.trim() ? `<span class="muted">${esc(f.note)}</span>` : ''}</span></button>`; });
+      return h + '</div><div class="srow" style="margin-top:12px"><button class="btn small" id="csShare" data-icon="share-2" type="button">Share as text</button><span class="muted">Tap a formation to jump there.</span></div>';
+    },
+    bind: r => {
+      r.querySelectorAll('.cs-item').forEach(b => b.addEventListener('click', () => { aud.pause(); seek(timeOfBeat(+b.dataset.at) + 0.001); $('eSheet').hidden = true; sheetName = null; needDraw = true; }));
+      on(r, '#csShare', 'click', async () => { const d = cur.dancers.find(x => x.id === UI.follow); if (!d) return; const text = cueText(d);
+        try { if (navigator.share){ await navigator.share({title:`${d.name}'s cue sheet`, text}); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+        try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message or note.'); } catch(e){ toast("Couldn't share from here."); } });
     }
   },
   formation: {

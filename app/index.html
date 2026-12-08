@@ -241,6 +241,10 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .stage3d:active{cursor:grabbing}
 .stage.split #vid{inset:0 50% 0 0; width:50%; object-fit:cover}
 .stage.split #takeVid{inset:0 0 0 50%; width:50%; object-fit:cover}
+.stage.ghost #takeVid{opacity:var(--ghost,.5); z-index:1}
+.stage.ghost .cd{z-index:2}
+.ghostrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; font-size:13px}
+.ghostrow input[type=range]{width:120px}
 .badge.rec{background:#D92D20; color:#fff}
 .take{display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; gap:8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); font-size:13.5px}
 .take:first-child{margin-top:12px}
@@ -289,6 +293,14 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .pform span{font-family:var(--f-mono); font-size:11px; color:#4A5060}
 .pform svg{display:block; width:100%; height:auto; margin-top:6px}
 .pform .pnote{margin:4px 0 0; font-size:11.5px; color:#15171C}
+.pcue{margin-top:26px; padding-top:18px; border-top:2px solid #15171C}
+.pcue h2{font-family:var(--f-display); font-stretch:115%; font-weight:850; font-size:19px; margin:0; color:#15171C}
+.pcue .pcue-sub{color:#4A5060; font-family:var(--f-mono); font-size:11px; margin:2px 0 10px}
+.pcue-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px 14px}
+.pcue-item{display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px; align-items:start; border:1px solid #DADDE4; border-radius:6px; padding:7px; break-inside:avoid}
+.pcue-item svg{width:100%; height:auto; display:block}
+.pcue-item b{display:block; font-size:12.5px} .pcue-item .w{font-family:var(--f-mono); font-size:10.5px; color:#4A5060} .pcue-item p{margin:3px 0 0; font-size:11.5px}
+@media (max-width:760px){ .pcue-grid{grid-template-columns:minmax(0,1fr)} }
 #printRoot{display:none}
 @media print{
   html,body{background:#fff!important; padding:0}
@@ -296,6 +308,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
   #printRoot{display:block}
   #printRoot .paper{box-shadow:none; padding:0; max-width:none; border-radius:0}
   #printRoot .pform{break-inside:avoid}
+  #printRoot .pcue{break-before:page; border-top:none; margin-top:0}
   #printRoot h4{break-after:avoid}
   #printRoot tr{break-inside:avoid}
 }
@@ -434,6 +447,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
         <div class="panel-head"><h2>Film yourself</h2><span class="muted" id="recStatus"></span></div>
         <p class="muted" style="margin:0 0 10px">Point your webcam at where you dance and click Record. Filming starts with the music and stops when you pause. Then watch your run next to the <span id="recRef">formation</span>, in time with the counts, at any speed. Videos stay on this computer.</p>
         <button class="btn primary" id="recBtn" data-icon="camera" type="button">Record a run</button>
+        <div class="ghostrow" id="ghostRow" hidden><span class="label">Compare</span><span class="view-toggle pills" role="group" aria-label="How to compare"><button type="button" data-g="side" aria-pressed="true">Side by side</button><button type="button" data-g="over" aria-pressed="false" title="Your run see-through on top of the choreography video">Overlay</button></span><label class="row" id="ghostOpL" hidden style="gap:6px">See-through <input type="range" id="ghostOp" min="15" max="85" value="50" aria-label="How see-through your run is"></label></div>
         <div id="takes"></div>
       </div>
     </div>
@@ -597,7 +611,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     <div class="col">
       <div class="panel">
         <div class="panel-head"><h2>Printout</h2>
-          <div class="inline"><label class="inline muted"><input type="checkbox" id="prSheet" checked> Count sheet</label><label class="inline muted"><input type="checkbox" id="prForms" checked> Formations</label></div></div>
+          <div class="inline"><label class="inline muted"><input type="checkbox" id="prSheet" checked> Count sheet</label><label class="inline muted"><input type="checkbox" id="prForms" checked> Formations</label><select id="prCue" aria-label="Cue sheets"><option value="">No cue sheets</option></select></div></div>
         <div class="inline" style="margin:0 0 12px"><button class="btn primary" id="printBtn" data-icon="printer" type="button">Print…</button><button class="btn" id="pdfBtn" data-icon="file-down" type="button">Save as PDF…</button><span class="muted" id="printMsg"></span></div>
         <div class="paper-wrap"><div class="paper" id="paper"></div></div>
       </div>
@@ -1780,9 +1794,22 @@ function renderPaper(){
       if (rows.length) h += `<h4 style="margin-top:20px">Props · who moves what</h4><table>${rows.join('')}</table>`;
     }
   }
+  const cs = $('prCue'), want = cs.value;
+  cs.innerHTML = `<option value="">No cue sheets</option>${cur.dancers.length && cur.formations.length ? `<option value="all">Cue sheet for every dancer</option>${cur.dancers.map(d => `<option value="${esc(d.id)}">Cue sheet for ${esc(d.name)}</option>`).join('')}` : ''}`;
+  cs.value = want; if (cs.value !== want) cs.value = '';
+  (cs.value === 'all' ? cur.dancers : cur.dancers.filter(d => d.id === cs.value)).forEach(d => { h += cueSheetHtml(d); });
   P.innerHTML = h;
 }
-$('prSheet').addEventListener('change', renderPaper); $('prForms').addEventListener('change', renderPaper);
+// One dancer's own page: every formation with their spot picked out, when they move, facing, props and notes.
+function cueSheetHtml(d){
+  const useFace = SC.usesFacing(cur); let items = '';
+  cur.formations.forEach((f, i) => { const p = f.pos[d.id]; if (!p) return; const w = i ? moveWindow(i, d.id) : null;
+    const when = i === 0 ? `Start · ${beatLabel(f.at)}` : `Move ${beatLabel(w[0], true)} → ${beatLabel(w[1], true)}${f.paths && f.paths[d.id] ? ' · curved path' : ''}`;
+    const jobs = propJobsFor(d.id, i).map(j => `<p>Prop: ${esc(j)}</p>`).join('');
+    items += `<div class="pcue-item">${SC.svgMini(cur, i, d.id, {light:true})}<div><b>${i+1}. ${esc(f.name)}</b><span class="w">${esc(when)}</span><p>${esc(spotText(p[0], p[1]))}${useFace ? ', ' + esc(SC.faceText(faceOf(f, d.id))) : ''}</p>${jobs}${f.note && f.note.trim() ? `<p style="color:#4A5060">${esc(f.note)}</p>` : ''}</div></div>`; });
+  return `<section class="pcue"><h2>${esc(d.name)}</h2><div class="pcue-sub">${esc(cur.title)} · cue sheet · ${cur.bpm} BPM</div><div class="pcue-grid">${items || '<p>Not in any formation.</p>'}</div></section>`;
+}
+$('prSheet').addEventListener('change', renderPaper); $('prForms').addEventListener('change', renderPaper); $('prCue').addEventListener('change', renderPaper);
 
 /* ================= video maker =================
    Renders an MP4 of the formations moving to the music, with the count, the note and the
@@ -2344,9 +2371,25 @@ function placeTake(){
   const showTake = !!(UI.compare || UI.rec), showRef = !!(cur && cur.video && vid.getAttribute('src') && !UI.vidHidden);
   takeVid.hidden = !showTake;
   $('stage').classList.toggle('has-video', showTake || showRef);
-  $('stage').classList.toggle('split', showTake && showRef);
+  const both = showTake && showRef && !!UI.compare, over = both && GH.mode === 'over';
+  $('stage').classList.toggle('split', showTake && showRef && !over);
+  $('stage').classList.toggle('ghost', over);
+  ghostUI(both);
   needDraw = true;
 }
+/* Ghost overlay: your run see-through on top of the teacher's video instead of side by side, so you can see
+   where your arms and timing differ. */
+const GH = {mode:'side', op:50};
+try { GH.mode = localStorage.getItem('ghostMode') === 'over' ? 'over' : 'side'; GH.op = +(localStorage.getItem('ghostOp') || 50) || 50; } catch(_){}
+function ghostUI(both){
+  const row = $('ghostRow'); if (!row) return; row.hidden = !both;
+  row.querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === GH.mode)));
+  $('ghostOpL').hidden = GH.mode !== 'over'; $('ghostOp').value = GH.op;
+  $('stage').style.setProperty('--ghost', (GH.op / 100).toFixed(2));
+}
+document.querySelectorAll('#ghostRow [data-g]').forEach(b => b.addEventListener('click', () => { GH.mode = b.dataset.g; try { localStorage.setItem('ghostMode', GH.mode); } catch(_){} placeTake(); }));
+$('ghostOp').addEventListener('input', e => { GH.op = +e.target.value; try { localStorage.setItem('ghostOp', String(GH.op)); } catch(_){} $('stage').style.setProperty('--ghost', (GH.op / 100).toFixed(2)); });
+
 
 /* ================= render + frame ================= */
 function renderAll(){
