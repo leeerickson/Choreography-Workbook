@@ -190,7 +190,7 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   await page.evaluate(() => { window.__said = []; const s = SVoice.say; SVoice.say = (ac, n, w) => { window.__said.push(n); return s(ac, n, w); }; });
   await page.click('#voiceBtn'); await page.click('#playBtn'); await page.waitForTimeout(7000); await page.click('#playBtn');
   const said = await page.evaluate(() => window.__said);
-  ok(said.length >= 6 && said.slice(0, 4).join(',') === '5,6,7,8', `Spoken counts says the count-off and keeps counting (${said.join(',')})`);
+  ok(said.length >= 6 && said.slice(0, 6).join(',') === '5,6,7,8,1,2', `Spoken counts says the count-off and keeps counting (${said.join(',')})`);
   await page.click('#voiceBtn');
   await page.click('#voiceSetBtn'); await page.waitForTimeout(150);
   ok((await page.textContent('#eTitle')) === 'Spoken counts' && (await page.$$('#vcWhich option')).length === 3, 'Voice… lets you choose the voice or record your own');

@@ -1,11 +1,11 @@
 /* Spoken counts, shared by the desktop app (app/voice.js) and the phone app (mobile/www/voice.js; npm run sync-core).
 
    SVoice.load(ac, which)      which = 'en' | 'es' | 'mine'. Gets the sounds for counts 1 to 12 ready.
-   SVoice.say(ac, n, when)     says count n at AudioContext time `when` (falls back to a click if there's no sound).
+   SVoice.say(ac, n, when, gap) says count n at AudioContext time `when`; gap = seconds to the next count (falls back to a click if there's no sound).
    SVoice.setMine(buffers)     your own recorded counts (AudioBuffers, index 0 = "one").
    SVoice.split(buffer, n)     cuts one recording of someone saying "one, two, three…" into n separate counts, by
                                the quiet gaps between the words. Returns n AudioBuffers, or null if it can't find n.
-   The built-in English and Spanish voices are made with espeak-ng (build/make-voice.sh, app/voice-data.js). */
+   The built-in English and Spanish voices are recordings made with Higgsfield (ElevenLabs), cut into counts by build/make-voice.sh into app/voice-data.js. */
 (function (root) {
   'use strict';
   const bufs = { en: null, es: null, mine: null };
@@ -25,12 +25,20 @@
     g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.13, when + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.06);
     o.connect(g).connect(ac.destination); o.start(when); o.stop(when + 0.08);
   }
-  function say(ac, n, when) {
+  // gap (optional): seconds until the next count. A word longer than that is sped up a little (up to 1.4×) so the
+  // counts don't pile up at fast tempos, and each word fades out as the next one starts.
+  let last = null;
+  function say(ac, n, when, gap) {
     const L = bufs[which]; when = Math.max(when || 0, ac.currentTime);
     const b = L && L[(n - 1) % L.length];
     if (!b) { click(ac, when, n === 1); return null; }
-    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = which === 'mine' ? 1 : 0.9;
-    s.connect(g).connect(ac.destination); s.start(when); return s;
+    const s = ac.createBufferSource(), g = ac.createGain(), vol = which === 'mine' ? 1 : 0.9; s.buffer = b;
+    if (gap > 0 && b.duration > gap * 0.92) s.playbackRate.value = Math.min(1.4, b.duration / (gap * 0.92));
+    g.gain.setValueAtTime(vol, when);
+    if (last && last.end > when) { try { last.g.gain.setValueAtTime(last.vol, Math.max(ac.currentTime, when - 0.03)); last.g.gain.linearRampToValueAtTime(0, when); } catch (_) {} }
+    s.connect(g).connect(ac.destination); s.start(when);
+    last = { g, vol, end: when + b.duration / s.playbackRate.value };
+    return s;
   }
   // Cut a recording of "one, two, …" into n words at the quiet gaps.
   function split(buf, n) {
@@ -71,7 +79,7 @@
     const q = s => r.querySelector(s), msg = t => { q('#vcMsg').textContent = t; };
     q('#vcWhich').value = which;
     q('#vcWhich').addEventListener('change', async e => { try { localStorage.setItem('voiceWhich', e.target.value); } catch (_) {} await load(o.getAC(), e.target.value); });
-    q('#vcTest').addEventListener('click', async () => { const ac = o.getAC(); if (!ac) return; await load(ac, which); const t = ac.currentTime + 0.1; for (let i = 0; i < Math.min(8, o.count()); i++) say(ac, i + 1, t + i * 0.5); });
+    q('#vcTest').addEventListener('click', async () => { const ac = o.getAC(); if (!ac) return; await load(ac, which); const t = ac.currentTime + 0.1; for (let i = 0; i < Math.min(8, o.count()); i++) say(ac, i + 1, t + i * 0.5, 0.5); });
     let rec = null;
     q('#vcRec').addEventListener('click', async () => {
       if (rec) { rec.mr.stop(); return; }

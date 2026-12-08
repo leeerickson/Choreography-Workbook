@@ -1261,7 +1261,7 @@ function play(force){
   const iv = beatLen()/UI.rate, nums = countoffNums(), co = $('countoff'); UI.counting = true; updatePlayIcon(); co.textContent = ''; co.hidden = UI.tab !== 'rehearse';
   const t0 = a.currentTime + 0.06;
   if (UI.voice) SVoice.load(a, SVoice.which);
-  nums.forEach((n,i) => { if (UI.voice) vcSay(n, t0+i*iv); else beep(t0+i*iv, i===0); coTimers.push(setTimeout(() => { co.textContent = n; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); $('tWhere').textContent = `Count-off ${n}`; }, 60+i*iv*1000)); });
+  nums.forEach((n,i) => { if (UI.voice) vcSay(n, t0+i*iv, iv); else beep(t0+i*iv, i===0); coTimers.push(setTimeout(() => { co.textContent = n; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); $('tWhere').textContent = `Count-off ${n}`; }, 60+i*iv*1000)); });
   coTimers.push(setTimeout(() => { co.hidden = true; UI.counting = false; aud.play(); updatePlayIcon(); }, 60+nums.length*iv*1000));
 }
 
@@ -1270,13 +1270,16 @@ function play(force){
    spoken in time. The built-in voices or your own recording (voice.js). */
 UI.voice = false; try { UI.voice = localStorage.getItem('voiceOn') === '1'; } catch(_){}
 let vcNext = null;
-const vcSay = (n, when) => { const a = getAC(); if (a) return SVoice.say(a, n, when); };
+const vcSay = (n, when, gap) => { const a = getAC(); if (a) return SVoice.say(a, n, when, gap); };
 function vcStop(){ if (vcNext && vcNext.src){ try { vcNext.src.stop(); } catch(_){} } vcNext = null; }
 function vcBeat(pos, t){   // called when the count changes: line up the next count's word exactly on its beat
   if (!UI.voice || aud.paused || pos.lead) return; const a = getAC(); if (!a) return;
+  const cnt = b => ((b % cur.phrase) + cur.phrase) % cur.phrase + 1, gapOf = b => (timeOfBeat(b + 1) - timeOfBeat(b)) / UI.rate;
+  // just started (or after the count-off): say the count we're on if we're right at its start
+  if (!vcNext && t - timeOfBeat(pos.beat) < 0.08) vcSay(cnt(pos.beat), a.currentTime, gapOf(pos.beat));
   const nb = pos.beat + 1; if (vcNext && vcNext.beat === nb) return;
   const when = a.currentTime + Math.max(0, (timeOfBeat(nb) - t) / UI.rate);
-  vcNext = {beat:nb, src:vcSay(((nb % cur.phrase) + cur.phrase) % cur.phrase + 1, when)};
+  vcNext = {beat:nb, src:vcSay(cnt(nb), when, gapOf(nb))};
 }
 aud.addEventListener('pause', vcStop); aud.addEventListener('seeking', vcStop);
 $('voiceBtn').setAttribute('aria-pressed', String(UI.voice));
