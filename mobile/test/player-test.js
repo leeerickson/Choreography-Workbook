@@ -116,12 +116,12 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   await page.click('#nextBtn'); await page.click('#nextBtn'); await page.waitForTimeout(250);   // Verse 3: Two lines
   const cue2 = await page.textContent('#cue');
   ok(cue2.includes('facing stage left') && cue2.includes('Front row stays low'), `facing and the formation note show (${cue2.replace(/\s+/g, ' ').slice(0, 200)})`);
-  const top0 = await page.$eval('#playBtn', e => Math.round(e.getBoundingClientRect().top + window.scrollY));
+  const top0 = await page.$eval('#floorBox', e => Math.round(e.getBoundingClientRect().height));   // the controls are pinned to the screen, so check the stage keeps its size
   await page.click('#floorBox [data-view="3d"]'); await page.waitForTimeout(400);
   ok(await page.isVisible('#stage3d') && !(await page.isVisible('#stageSvg')), '3D view replaces the flat stage');
   const painted = await page.$eval('#stage3d', c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i+1] + d[i+2] > 60) n++; return n; });
   ok(painted > 50, '3D view draws the stage and dancers');
-  ok(top0 === await page.$eval('#playBtn', e => Math.round(e.getBoundingClientRect().top + window.scrollY)), 'switching to 3D does not move the controls');
+  ok(top0 === await page.$eval('#floorBox', e => Math.round(e.getBoundingClientRect().height)) && await page.isVisible('#playBtn'), 'switching to 3D does not move the controls');
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
   if (shots) await page.screenshot({ path: path.join(shots, `player-3d-${ENGINE}.png`) });
   await page.click('#floorBox [data-view="aud"]');
