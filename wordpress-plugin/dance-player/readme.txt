@@ -4,7 +4,7 @@ Tags: dance, choreography, formations, music, rehearsal
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.7.2
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,9 @@ Options: `open="no"` hides the "Open a .dance file" button, `width="480"` sets t
 To include the music, save the share file in Choreographers Workbook with "Everything, including music and video". Only post music and video you have the right to share.
 
 == Changelog ==
+
+= 0.8.0 =
+* Matches the apps, which now show a startup screen with progress. On a web page the player opens straight away as before.
 
 = 0.7.2 =
 * Maintenance release to match the apps (calmer, natural counting voices).

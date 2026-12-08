@@ -29,6 +29,9 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 
   await page.goto(url);
+  const spl = await page.evaluate(() => !!document.querySelector('.spl .spl-steps li'));
+  await page.waitForSelector('.spl', { state: 'detached', timeout: 10000 });
+  ok(spl && await page.evaluate(() => document.documentElement.style.overflow === ''), 'a startup screen shows the progress, then goes away');
   await page.waitForSelector('#songs');
   ok((await page.textContent('#songs')).includes('No numbers yet'), 'empty library explains what to do');
 

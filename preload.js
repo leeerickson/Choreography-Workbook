@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('workbook', {
   isDesktop: true,
+  startupStep: (id, detail) => ipcRenderer.send('startup:step', id, detail),
+  startupDone: (id, detail) => ipcRenderer.send('startup:done', id, detail),
+  startupReady: () => ipcRenderer.send('startup:ready'),
   saveShare: payload => ipcRenderer.invoke('share:save', payload),
   openShare: () => ipcRenderer.invoke('share:open'),
   pendingShare: () => ipcRenderer.invoke('share:pending'),

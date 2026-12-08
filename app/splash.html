@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'">
+<title>Choreographers Workbook</title>
+<!-- The startup window: shown the moment the app starts, while the main window loads. main.js fills in the progress. -->
+<style>
+@font-face{font-family:"Archivo"; src:url("fonts/archivo.woff2") format("woff2"); font-weight:100 900; font-stretch:62% 125%}
+@font-face{font-family:"Inter"; src:url("fonts/inter.woff2") format("woff2"); font-weight:100 900}
+html,body{margin:0;height:100%;background:#1C1D33;overflow:hidden}
+:root{--f-display:"Archivo","Arial Narrow",system-ui,sans-serif;--f-body:"Inter",system-ui,sans-serif}
+body{-webkit-app-region:drag}
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<script src="i18n-es.js"></script>
+<script src="i18n.js"></script>
+<script src="splash.js"></script>
+<script>
+  // The steps match what the app does as it starts (main.js and app/index.html report them).
+  const version = new URLSearchParams(location.search).get('v');
+  window.splash = SSplash.show(document.body, {
+    title: 'Choreographers Workbook', sub: 'by Streaming Idiot', version: version ? 'Version ' + version : '',
+    steps: [
+      {id: 'start', label: 'Starting the app'},
+      {id: 'ui', label: 'Loading the interface'},
+      {id: 'db', label: 'Opening your library'},
+      {id: 'songs', label: 'Reading your songs'},
+      {id: 'stage', label: 'Getting the stage ready'},
+      {id: 'file', label: 'Checking for a file to open'}
+    ]
+  });
+  splash.step('start');
+</script>
+</body>
+</html>

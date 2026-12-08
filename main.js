@@ -37,6 +37,38 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
 }
 
+/* ---------- startup window ---------- */
+// A small window that opens straight away and shows what's loading. The page reports its steps with
+// startup:step; startup:ready (or a 20-second safety net) shows the main window and closes this one.
+let splash = null, splashAt = 0, shown = false;
+function splashCall(fn, ...args) {
+  if (!splash || splash.isDestroyed()) return;
+  splash.webContents.executeJavaScript(`window.splash && splash.${fn}(${args.map(a => JSON.stringify(a == null ? null : a)).join(',')})`).catch(() => {});
+}
+function openSplash() {
+  splash = new BrowserWindow({
+    width: 480, height: 400, frame: false, resizable: false, movable: true, minimizable: false, maximizable: false,
+    fullscreenable: false, skipTaskbar: false, center: true, show: false, backgroundColor: '#1C1D33',
+    title: 'Choreographers Workbook', webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  splash.once('ready-to-show', () => { if (!shown && splash && !splash.isDestroyed()) { splash.show(); splashAt = Date.now(); splashCall('done', 'start'); splashCall('step', 'ui'); } });
+  splash.on('closed', () => { splash = null; });
+  splash.loadFile(path.join(__dirname, 'app', 'splash.html'), { query: { v: app.getVersion() } });
+  setTimeout(() => showMain(), 20000);
+}
+async function showMain() {
+  if (shown) return; shown = true;
+  splashCall('finish');
+  // keep it up long enough to be read, not so long it slows anyone down
+  const wait = splashAt ? Math.max(0, 900 - (Date.now() - splashAt)) : 0;
+  await new Promise(r => setTimeout(r, wait));
+  if (win && !win.isDestroyed()) { win.show(); win.focus(); }
+  if (splash && !splash.isDestroyed()) splash.destroy();
+}
+ipcMain.on('startup:step', (_e, id, detail) => splashCall('step', id, detail));
+ipcMain.on('startup:done', (_e, id, detail) => splashCall('done', id, detail));
+ipcMain.on('startup:ready', () => showMain());
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 900, minWidth: 900, minHeight: 640,
@@ -52,7 +84,8 @@ function createWindow() {
       spellcheck: true
     }
   });
-  win.once('ready-to-show', () => win.show());
+  // The main window stays hidden until the page says it's ready; meanwhile the startup window shows the progress.
+  openSplash();
   // Tests shorten the wait before the first update check with CW_UPDATE_DELAY (milliseconds).
   win.loadFile(path.join(__dirname, 'app', 'index.html'), process.env.CW_UPDATE_DELAY ? { query: { upd: process.env.CW_UPDATE_DELAY } } : undefined);
   // Links to websites open in the user's browser, never inside the app.

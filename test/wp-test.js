@@ -27,7 +27,7 @@ const http = require('http'), path = require('path'), fs = require('fs'), os = r
   const site = `http://127.0.0.1:${server.address().port}`;
 
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
-  const win = await app.firstWindow();
+  const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
   try {

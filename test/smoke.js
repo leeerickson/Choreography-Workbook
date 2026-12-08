@@ -11,11 +11,15 @@ const AdmZip = require('adm-zip');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'workbook-'));
   const sharePath = path.join(tmp, 'Spotlight.dance'), pdfPath = path.join(tmp, 'Spotlight.pdf');
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
-  const win = await app.firstWindow();
+  const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) process.exitCode = 1; };
 
+  const sawSplash = app.windows().some(w => /splash\.html/.test(w.url()));
   await win.waitForSelector('.card');
+  await win.waitForFunction(() => true); await new Promise(r => setTimeout(r, 1500));
+  const wins = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map(w => ({ url: w.webContents.getURL(), shown: w.isVisible() })));
+  ok(sawSplash && wins.length === 1 && wins[0].shown && /index\.html/.test(wins[0].url), 'a startup window shows the progress, then closes when the main window opens');
   ok((await win.textContent('#libCount')).includes('1 project'), 'library starts with the demo project');
   await win.click('.card [data-a="open"]');
   await win.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });

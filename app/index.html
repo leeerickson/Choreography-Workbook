@@ -2656,17 +2656,30 @@ $('updChk').addEventListener('change', e => setMeta('updOn', e.target.checked));
 
 /* ================= start ================= */
 (async () => {
+  // tell the startup window what's happening (desktop only)
+  const W = window.workbook || {}, step = (id, d) => W.startupStep && W.startupStep(id, d), done = (id, d) => W.startupDone && W.startupDone(id, d);
+  done('ui', `${document.querySelectorAll('script[src]').length} parts`);
   readColors();
+  step('db');
   const ok = await openDB();
+  done('db', ok ? 'on this PC' : 'not available');
   $('storageNote').textContent = ok ? 'Projects, music and video are saved on this PC. Nothing is uploaded. Use share files to send a project to someone or to keep a backup.' : "Storage isn't available, so projects last only until you close the app.";
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
+  step('songs');
   let ps = await allProjects();
-  if (!ps.length){ await putProject(demoProject()); }
+  if (!ps.length){ await putProject(demoProject()); ps = await allProjects(); }
+  done('songs', `${ps.length} ${ps.length === 1 ? 'song' : 'songs'}`);
+  step('stage');
   await refreshLib();
   demoAudio().catch(() => {});
   requestAnimationFrame(frame);
+  done('stage');
   window.workbook.onIncomingShare(share => importShare(Object.assign({ok:true}, share)));
-  importShare(await window.workbook.pendingShare());
+  step('file');
+  const pending = await window.workbook.pendingShare();
+  done('file', pending && pending.ok ? ((pending.data && pending.data.project && pending.data.project.title) || 'opening it') : 'none');
+  if (W.startupReady) requestAnimationFrame(() => W.startupReady());
+  importShare(pending);
   window.workbook.onMenu(async name => {
     if (name === 'new') $('newFile').click();
     else if (name === 'open') importShare(await window.workbook.openShare());

@@ -26,7 +26,7 @@ const http = require('http'), path = require('path'), fs = require('fs'), os = r
   const env = { ...process.env, CW_UPDATE_URL: `http://127.0.0.1:${port}/releases`, CW_UPDATE_DELAY: '1500', CW_UPDATE_DIR: tmp,
     CW_UPDATE_PREFIX: process.platform === 'darwin' ? 'mac-v' : 'v' };
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`], env });
-  const win = await app.firstWindow();
+  const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 

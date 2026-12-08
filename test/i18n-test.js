@@ -7,7 +7,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'workbook-es-'));
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
-  const win = await app.firstWindow();
+  const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
   try {

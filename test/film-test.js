@@ -8,7 +8,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'workbook-film-'));
   const out = path.join(tmp, 'My run.mp4');
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  const win = await app.firstWindow();
+  const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 
