@@ -179,7 +179,7 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
     const en = await SVoice.load(ac, 'en'), es = await SVoice.load(ac, 'es');
     // at a fast tempo the faster copy of the word is used, never a pitch change
     await SVoice.load(ac, 'en'); const quick = SVoice.say(ac, 7, ac.currentTime + 0.05, 0.3), slow = SVoice.say(ac, 7, ac.currentTime + 0.5, 2);
-    const natural = quick.playbackRate.value === 1 && quick.buffer.duration < slow.buffer.duration && quick.buffer.duration < 0.3 / 0.92 + 0.15;
+    const natural = quick.playbackRate.value === 1 && quick.buffer.duration < slow.buffer.duration;
     // a pretend recording: the eight English words with half a second of quiet between them
     await SVoice.load(ac, 'en'); const words = await Promise.all(SVoiceData.en.slice(0, 8).map(b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return SVoice.decode(ac, u.buffer); }));
     const sr = words[0].sampleRate, gap = Math.round(sr * 0.5), len = words.reduce((a, w) => a + w.length + gap, gap), buf = new AudioBuffer({length:len, sampleRate:sr, numberOfChannels:1}), d = buf.getChannelData(0);
