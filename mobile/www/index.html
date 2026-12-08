@@ -79,6 +79,7 @@ select{min-height:40px; padding:6px 10px; border:1px solid var(--line); border-r
 .cs-item{display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px; align-items:start; text-align:left; background:var(--panel-2, rgba(255,255,255,.04)); border:1px solid var(--line); border-radius:12px; padding:8px; color:inherit; font:inherit; cursor:pointer}
 .cs-item svg{width:100%; height:auto; display:block}
 .cs-item > span{display:grid; gap:2px; font-size:13.5px}
+.vc{display:grid; gap:8px} .vc-row{display:flex; flex-wrap:wrap; gap:8px; align-items:center} .vc-help{margin:0; font-size:12.5px}
 .stage.ghost #takeVid{opacity:var(--ghost,.5); z-index:1}
 .stage.ghost .cd{z-index:2}
 .ghostrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; font-size:13px}
@@ -297,6 +298,8 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     </div>
   <div class="speed-btns">
     <button class="btn small" id="coBtn" data-icon="timer" type="button" aria-pressed="true">Count-off</button>
+    <button class="btn small" id="voiceBtn" data-icon="volume-2" type="button" aria-pressed="false">Spoken counts</button>
+    <button class="btn small" id="voiceSetBtn" type="button" aria-label="Voice settings">Voice…</button>
     <button class="btn small" id="loopBtn" data-icon="repeat" type="button" aria-pressed="false">Loop this 8-count</button>
     <button class="btn small" id="vidBtn" data-icon="eye" type="button" aria-pressed="true" hidden>Show formation</button>
     <button class="btn small" id="mirrorBtn" data-icon="flip-horizontal-2" type="button" aria-pressed="false" hidden>Mirror</button>
@@ -393,6 +396,8 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <script src="icons.js"></script>
 <script src="controls.js"></script>
 <script src="songcore.js"></script>
+<script src="voice-data.js"></script>
+<script src="voice.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -842,9 +847,30 @@ function play(force){
   const a = getAC(); if ((!UI.countoff && !force) || !a){ aud.play(); return; }
   const iv = beatLen()/UI.rate, nums = countoffNums(), co = $('countoff'); UI.counting = true; updatePlay(); co.textContent = ''; co.hidden = false;
   const t0 = a.currentTime + 0.06;
-  nums.forEach((n,i) => { beep(t0 + i*iv, i === 0); coTimers.push(setTimeout(() => { co.textContent = n; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); }, 60 + i*iv*1000)); });
+  if (UI.voice) SVoice.load(a, SVoice.which);
+  nums.forEach((n,i) => { if (UI.voice) vcSay(n, t0 + i*iv); else beep(t0 + i*iv, i === 0); coTimers.push(setTimeout(() => { co.textContent = n; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); }, 60 + i*iv*1000)); });
   coTimers.push(setTimeout(() => { co.hidden = true; UI.counting = false; aud.play(); updatePlay(); }, 60 + nums.length*iv*1000));
 }
+
+/* ---------- spoken counts ----------
+   With Voice on, the count-off is spoken ("five, six, seven, eight") and, while the music plays, every count is
+   spoken in time. The built-in voices or your own recording (voice.js). */
+UI.voice = false; try { UI.voice = localStorage.getItem('voiceOn') === '1'; } catch(_){}
+let vcNext = null;
+const vcSay = (n, when) => { const a = getAC(); if (a) return SVoice.say(a, n, when); };
+function vcStop(){ if (vcNext && vcNext.src){ try { vcNext.src.stop(); } catch(_){} } vcNext = null; }
+function vcBeat(pos, t){   // called when the count changes: line up the next count's word exactly on its beat
+  if (!UI.voice || aud.paused || pos.lead) return; const a = getAC(); if (!a) return;
+  const nb = pos.beat + 1; if (vcNext && vcNext.beat === nb) return;
+  const when = a.currentTime + Math.max(0, (timeOfBeat(nb) - t) / UI.rate);
+  vcNext = {beat:nb, src:vcSay(((nb % cur.phrase) + cur.phrase) % cur.phrase + 1, when)};
+}
+aud.addEventListener('pause', vcStop); aud.addEventListener('seeking', vcStop);
+$('voiceBtn').setAttribute('aria-pressed', String(UI.voice));
+$('voiceBtn').addEventListener('click', () => { UI.voice = !UI.voice; $('voiceBtn').setAttribute('aria-pressed', String(UI.voice)); try { localStorage.setItem('voiceOn', UI.voice ? '1' : '0'); } catch(_){} if (UI.voice){ const a = getAC(); if (a) SVoice.load(a, SVoice.which); } else vcStop(); });
+const vcOpts = {getAC, getMeta, setMeta, toast, count: () => Math.min(12, (cur && cur.phrase) || 8)};
+SVoice.init(vcOpts);
+$('voiceSetBtn').addEventListener('click', () => openSheet('voice'));
 function togglePlay(){ if (!UI.hasAudio) return; getAC(); if (UI.counting){ cancelCountoff(); return; } if (aud.paused) play(); else aud.pause(); }
 function updatePlay(){ const on = !aud.paused || UI.counting; $('playIcon').innerHTML = on ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>'; $('playBtn').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
 $('playBtn').addEventListener('click', togglePlay);
@@ -1303,6 +1329,11 @@ const SHEETS = {
         on(box, '#sUse', 'click', () => change(() => { cur.sections = a.sections; })); });
     }
   },
+  voice: {
+    title: () => 'Spoken counts',
+    html: () => SVoice.panelHtml(vcOpts),
+    bind: r => SVoice.bindPanel(r, vcOpts)
+  },
   cues: {
     title: () => { const d = cur.dancers.find(x => x.id === UI.follow); return d ? `${d.name}'s cue sheet` : 'Cue sheet'; },
     html: () => {
@@ -1538,6 +1569,7 @@ function frame(){
     if (pos.lead){ cc.textContent = '·'; cc.classList.add('lead'); $('cdSection').textContent = 'Lead-in'; $('cdPhrase').textContent = `Count 1 in ${Math.max(0, cur.offset - t).toFixed(1)} s`; $('cdTape').style.background = 'var(--stage-muted)'; for (const d of dots) d.className = ''; }
     else { cc.textContent = pos.count; cc.classList.remove('lead'); for (let i=0;i<dots.length;i++) dots[i].className = i+1 === pos.count ? 'on' : (i+1 < pos.count ? 'past' : ''); }
     $('tWhere').textContent = pos.lead ? 'Lead-in' : `${phraseLabel(pos.phrase)} · ${pos.count}`;
+    vcBeat(pos, t);
   }
   if (pos.phrase !== lastPhrase){
     lastPhrase = pos.phrase; const si = pos.lead ? -1 : sectionFor(pos.phrase);

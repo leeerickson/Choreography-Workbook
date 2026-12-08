@@ -241,6 +241,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .stage3d:active{cursor:grabbing}
 .stage.split #vid{inset:0 50% 0 0; width:50%; object-fit:cover}
 .stage.split #takeVid{inset:0 0 0 50%; width:50%; object-fit:cover}
+.vc{display:grid; gap:8px} .vc-row{display:flex; flex-wrap:wrap; gap:8px; align-items:center} .vc-help{margin:0; font-size:12.5px}
 .stage.ghost #takeVid{opacity:var(--ghost,.5); z-index:1}
 .stage.ghost .cd{z-index:2}
 .ghostrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; font-size:13px}
@@ -387,7 +388,10 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     </div>
     <button class="btn small" id="coBtn" data-icon="timer" type="button" aria-pressed="true">Count-off</button>
     <button class="btn small" id="clickBtn" data-icon="audio-lines" type="button" aria-pressed="false">Clicks</button>
+    <button class="btn small" id="voiceBtn" data-icon="volume-2" type="button" aria-pressed="false" title="Say the counts out loud: the count-off and every count while the music plays">Spoken counts</button>
+    <button class="btn small" id="voiceSetBtn" type="button" aria-expanded="false" title="Choose the voice, or record your own">Voice…</button>
   </div>
+  <div class="panel" id="voicePanel" hidden style="margin-top:10px"></div>
   <div class="repeatbar" role="group" aria-label="Repeat sections">
     <span class="label">Repeat</span>
     <select id="repFrom" aria-label="Repeat from section"></select>
@@ -658,6 +662,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 <script src="icons.js"></script>
 <script src="controls.js"></script>
 <script src="songcore.js"></script>
+<script src="voice-data.js"></script>
+<script src="voice.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1219,9 +1225,30 @@ function play(force){
   if ((!UI.countoff && !force) || !a){ aud.play(); return; }
   const iv = beatLen()/UI.rate, nums = countoffNums(), co = $('countoff'); UI.counting = true; updatePlayIcon(); co.textContent = ''; co.hidden = UI.tab !== 'rehearse';
   const t0 = a.currentTime + 0.06;
-  nums.forEach((n,i) => { beep(t0+i*iv, i===0); coTimers.push(setTimeout(() => { co.textContent = n; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); $('tWhere').textContent = `Count-off ${n}`; }, 60+i*iv*1000)); });
+  if (UI.voice) SVoice.load(a, SVoice.which);
+  nums.forEach((n,i) => { if (UI.voice) vcSay(n, t0+i*iv); else beep(t0+i*iv, i===0); coTimers.push(setTimeout(() => { co.textContent = n; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); $('tWhere').textContent = `Count-off ${n}`; }, 60+i*iv*1000)); });
   coTimers.push(setTimeout(() => { co.hidden = true; UI.counting = false; aud.play(); updatePlayIcon(); }, 60+nums.length*iv*1000));
 }
+
+/* ---------- spoken counts ----------
+   With Voice on, the count-off is spoken ("five, six, seven, eight") and, while the music plays, every count is
+   spoken in time. The built-in voices or your own recording (voice.js). */
+UI.voice = false; try { UI.voice = localStorage.getItem('voiceOn') === '1'; } catch(_){}
+let vcNext = null;
+const vcSay = (n, when) => { const a = getAC(); if (a) return SVoice.say(a, n, when); };
+function vcStop(){ if (vcNext && vcNext.src){ try { vcNext.src.stop(); } catch(_){} } vcNext = null; }
+function vcBeat(pos, t){   // called when the count changes: line up the next count's word exactly on its beat
+  if (!UI.voice || aud.paused || pos.lead) return; const a = getAC(); if (!a) return;
+  const nb = pos.beat + 1; if (vcNext && vcNext.beat === nb) return;
+  const when = a.currentTime + Math.max(0, (timeOfBeat(nb) - t) / UI.rate);
+  vcNext = {beat:nb, src:vcSay(((nb % cur.phrase) + cur.phrase) % cur.phrase + 1, when)};
+}
+aud.addEventListener('pause', vcStop); aud.addEventListener('seeking', vcStop);
+$('voiceBtn').setAttribute('aria-pressed', String(UI.voice));
+$('voiceBtn').addEventListener('click', () => { UI.voice = !UI.voice; $('voiceBtn').setAttribute('aria-pressed', String(UI.voice)); try { localStorage.setItem('voiceOn', UI.voice ? '1' : '0'); } catch(_){} if (UI.voice){ const a = getAC(); if (a) SVoice.load(a, SVoice.which); } else vcStop(); });
+const vcOpts = {getAC, getMeta, setMeta, toast, count: () => Math.min(12, (cur && cur.phrase) || 8)};
+SVoice.init(vcOpts);
+$('voiceSetBtn').addEventListener('click', () => { const P = $('voicePanel'), open = P.hidden; P.hidden = !open; $('voiceSetBtn').setAttribute('aria-expanded', String(open)); if (open){ P.innerHTML = '<div class="panel-head"><h2>Spoken counts</h2></div>' + SVoice.panelHtml(vcOpts); SVoice.bindPanel(P, vcOpts); } });
 function togglePlay(){ if (!UI.hasAudio) return; getAC(); if (UI.counting){ cancelCountoff(); return; } if (aud.paused) play(); else aud.pause(); }
 $('playBtn').addEventListener('click', togglePlay);
 function updatePlayIcon(){ const on = !aud.paused || UI.counting; $('playIcon').innerHTML = on ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>'; $('playBtn').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
@@ -2423,7 +2450,8 @@ function frame(){
   if (t === lastT && !needDraw) return;
   const pos = posAt(t), b = beatAt(t);
   if (pos.beat !== lastBeat){
-    if (UI.clicks && !aud.paused && !pos.lead && lastBeat !== null && pos.beat === lastBeat + 1) beep(getAC() ? ac.currentTime : 0, pos.count === 1);
+    if (UI.clicks && !UI.voice && !aud.paused && !pos.lead && lastBeat !== null && pos.beat === lastBeat + 1) beep(getAC() ? ac.currentTime : 0, pos.count === 1);
+    vcBeat(pos, t);
     lastBeat = pos.beat;
     const cc = $('cdCount'), dots = $('cdBeats').children;
     if (pos.lead){ cc.textContent = '·'; cc.classList.add('lead'); $('cdSection').textContent = 'Lead-in'; $('cdPhrase').textContent = `Count 1 in ${Math.max(0, cur.offset - t).toFixed(1)} s`; for (const d of dots) d.className = ''; $('cdTape').style.background = 'var(--stage-muted)'; }

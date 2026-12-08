@@ -165,6 +165,29 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   await page.goBack(); await page.waitForSelector('#libView:not([hidden])');
   await page.reload(); await page.waitForSelector('.song');
   ok((await page.$$('.song')).length === 2, 'the numbers are still there after restarting');
+  // spoken counts: both built-in voices load, and a recording of someone saying the counts is cut into words
+  const vc = await page.evaluate(async () => {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const en = await SVoice.load(ac, 'en'), es = await SVoice.load(ac, 'es');
+    // a pretend recording: the eight English words with half a second of quiet between them
+    await SVoice.load(ac, 'en'); const words = await Promise.all(SVoiceData.en.slice(0, 8).map(b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return SVoice.decode(ac, u.buffer); }));
+    const sr = words[0].sampleRate, gap = Math.round(sr * 0.5), len = words.reduce((a, w) => a + w.length + gap, gap), buf = new AudioBuffer({length:len, sampleRate:sr, numberOfChannels:1}), d = buf.getChannelData(0);
+    let at = gap; words.forEach(w => { d.set(w.getChannelData(0), at); at += w.length + gap; });
+    const parts = SVoice.split(buf, 8), wrong = SVoice.split(buf, 6);
+    const back = parts && SVoice.unpack(SVoice.pack(parts[0]));
+    return {en, es, parts: parts ? parts.length : 0, wrong, back: back ? back.length > 1000 : false};
+  });
+  ok(vc.en && vc.es, 'the built-in English and Spanish counting voices load');
+  ok(vc.parts === 8 && vc.wrong === null && vc.back, 'a recording of "one … eight" is cut into 8 counts (and a wrong number is refused)');
+  await page.click('.song [data-a="open"] >> nth=0'); await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__said = []; const s = SVoice.say; SVoice.say = (ac, n, w) => { window.__said.push(n); return s(ac, n, w); }; });
+  await page.click('#voiceBtn'); await page.click('#playBtn'); await page.waitForTimeout(7000); await page.click('#playBtn');
+  const said = await page.evaluate(() => window.__said);
+  ok(said.length >= 6 && said.slice(0, 4).join(',') === '5,6,7,8', `Spoken counts says the count-off and keeps counting (${said.join(',')})`);
+  await page.click('#voiceBtn');
+  await page.click('#voiceSetBtn'); await page.waitForTimeout(150);
+  ok((await page.textContent('#eTitle')) === 'Spoken counts' && (await page.$$('#vcWhich option')).length === 3, 'Voice… lets you choose the voice or record your own');
+  await page.click('#eClose');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); server.close();
 })().catch(e => { console.error(e); process.exit(1); });

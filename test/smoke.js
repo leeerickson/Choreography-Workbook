@@ -73,6 +73,10 @@ const AdmZip = require('adm-zip');
   await win.click('#redoBtn'); await win.waitForTimeout(300);
   ok(await posNow() === circ, 'Redo brings the circle back');
   await win.click('#undoBtn'); await win.waitForTimeout(300);
+  // spoken counts
+  await win.click('[data-tab="rehearse"]'); await win.click('#voiceSetBtn'); await win.waitForTimeout(200);
+  ok(await win.isVisible('#voicePanel #vcWhich') && await win.evaluate(async () => SVoice.load(new AudioContext(), 'es')), 'Voice… opens the spoken-count settings and the Spanish voice loads');
+  await win.click('#voiceSetBtn');
   // 0.4: shared stage engine is the same file in both apps
   ok(fs.readFileSync(path.join(__dirname, '..', 'app', 'stagecore.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '..', 'mobile', 'www', 'stagecore.js'), 'utf8'), 'app/stagecore.js and mobile/www/stagecore.js are identical (npm run sync-core)');
   // sections suggested from the music
