@@ -146,6 +146,13 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
     await page.click('#playBtn'); await page.waitForTimeout(200);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
     if (shots) await page.screenshot({ path: path.join(shots, `player-compare-${ENGINE}.png`) });
+    // a note on the run: draw and type on the paused picture
+    await page.click('.take [data-mk]'); await page.waitForSelector('.mk-editor');
+    const nb = await page.$eval('.mk-canvas', c => { const r = c.getBoundingClientRect(); return {x:r.left, y:r.top, w:r.width, h:r.height}; });
+    await page.mouse.move(nb.x + nb.w*0.3, nb.y + nb.h*0.25); await page.mouse.down(); await page.mouse.move(nb.x + nb.w*0.6, nb.y + nb.h*0.4, {steps:8}); await page.mouse.up();
+    await page.fill('.mk-text', 'Turn out more'); await page.click('.mk-bar [data-a="save"]'); await page.waitForTimeout(300);
+    ok((await page.textContent('#takes')).includes('Turn out more') && !(await page.$eval('#markLayer', c => c.hidden)), 'a note drawn on the run is saved and shows on the picture');
+    if (shots) await page.screenshot({ path: path.join(shots, `run-note-${ENGINE}.png`) });
     await page.click('.take [data-w]');
     // Save the run as a video with the counts on it, in slow motion
     await page.click('.take [data-x]'); await page.waitForTimeout(200);

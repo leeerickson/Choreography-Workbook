@@ -75,6 +75,18 @@ select{min-height:40px; padding:6px 10px; border:1px solid var(--line); border-r
 .stage video.mirror{transform:scaleX(-1)}
 .stage.split #vid{inset:0 50% 0 0; width:50%; object-fit:cover}
 .stage.split #takeVid{inset:0 0 0 50%; width:50%; object-fit:cover}
+.mk-layer{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3}
+.mk-editor{position:absolute; inset:0; z-index:6}
+.mk-canvas{position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair}
+.mk-bar{position:absolute; left:8px; right:8px; bottom:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px; border-radius:12px; background:rgba(14,16,30,.86); color:#fff; font-size:13px}
+.mk-bar .mk-when{font-family:var(--f-mono); font-size:12px; color:#F7C545}
+.mk-colors{display:flex; gap:4px} .mk-col{width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,.3); cursor:pointer; padding:0}
+.mk-col[aria-pressed="true"]{border-color:#fff; box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.mk-text{flex:1 1 180px; min-width:140px}
+.take-notes{grid-column:1 / -1; display:grid; gap:4px; margin-top:4px}
+.take-note{display:flex; gap:8px; align-items:center; font-size:12.5px}
+.take-note button.jump{background:none; border:none; color:inherit; text-align:left; padding:2px 0; cursor:pointer; flex:1; font:inherit}
+.take-note .dotc{width:9px; height:9px; border-radius:50%; flex:none}
 .cuesheet{display:grid; gap:8px}
 .cs-item{display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px; align-items:start; text-align:left; background:var(--panel-2, rgba(255,255,255,.04)); border:1px solid var(--line); border-radius:12px; padding:8px; color:inherit; font:inherit; cursor:pointer}
 .cs-item svg{width:100%; height:auto; display:block}
@@ -259,6 +271,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <div class="stage" id="stage">
     <video id="vid" playsinline muted hidden></video>
     <video id="takeVid" playsinline muted hidden></video>
+        <canvas class="mk-layer" id="markLayer" hidden></canvas>
     <div class="badges"><span class="badge" id="speedBadge" hidden></span><span class="badge loop" id="loopBadge" hidden>REPEAT</span><span class="badge rec" id="recBadge" hidden>● REC</span></div>
     <div class="cd" id="cd">
       <div class="cd-section"><span class="tape" id="cdTape"></span><span id="cdSection"></span></div>
@@ -299,7 +312,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <div class="speed-btns">
     <button class="btn small" id="coBtn" data-icon="timer" type="button" aria-pressed="true">Count-off</button>
     <button class="btn small" id="voiceBtn" data-icon="volume-2" type="button" aria-pressed="false">Spoken counts</button>
-    <button class="btn small" id="voiceSetBtn" type="button" aria-label="Voice settings">Voice…</button>
+    <button class="btn small" id="voiceSetBtn" data-icon="audio-lines" type="button" aria-label="Voice settings">Voice…</button>
     <button class="btn small" id="loopBtn" data-icon="repeat" type="button" aria-pressed="false">Loop this 8-count</button>
     <button class="btn small" id="vidBtn" data-icon="eye" type="button" aria-pressed="true" hidden>Show formation</button>
     <button class="btn small" id="mirrorBtn" data-icon="flip-horizontal-2" type="button" aria-pressed="false" hidden>Mirror</button>
@@ -398,6 +411,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <script src="songcore.js"></script>
 <script src="voice-data.js"></script>
 <script src="voice.js"></script>
+<script src="marks.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -781,11 +795,49 @@ async function watchTake(t){
   toast(`Watching run from ${whereAt(t.start)}. Press play.`);
 }
 function stopCompare(){ if (!UI.compare) return; UI.compare = null; takeVid.pause(); takeVid.removeAttribute('src'); takeVid.load(); if (takeUrl){ URL.revokeObjectURL(takeUrl); takeUrl = null; } placeFloor(); renderTakes(); }
+
+/* ---------- notes on filmed runs ----------
+   While watching a run, pause on a moment and click Add note: draw on the picture and/or type a line. The note
+   shows for a few seconds at that moment every time the run plays, and is drawn into saved videos (marks.js). */
+const markLayer = $('markLayer'); let markKey = '';
+function noteWhere(t){ const p = posAt(t); return p.lead ? 'Lead-in' : `${phraseLabel(p.phrase)}, count ${p.count}`; }
+function addRunNote(){
+  const T = UI.compare; if (!T || document.querySelector('.mk-editor')) return; aud.pause(); const t = aud.currentTime || 0;
+  if (t < T.start - 0.05 || t > T.start + T.dur*T.rate + 0.05){ toast('Move to a moment inside your run first.'); return; }
+  markKey = ''; markLayer.hidden = true; $('stage').scrollIntoView({block:'nearest'});
+  SMarks.editor($('stage'), takeVid, takeVid.classList.contains('mirror'), {t:Math.round(t*100)/100, label:noteWhere(t),
+    onSave: async m => { T.marks = (T.marks || []).concat(m).sort((a, b) => a.t - b.t); await putProject(cur); renderTakes(); markKey = ''; needDraw = true; toast(`Note saved at ${noteWhere(m.t)}.`); },
+    onCancel: () => { markKey = ''; needDraw = true; }});
+}
+function notesHtml(t, on){
+  const M = t.marks || []; if (!on && !M.length) return '';
+  return `<div class="take-notes">${M.map(m => `<div class="take-note"><span class="dotc" style="background:${esc(m.color || '#F7C545')}"></span><button class="jump" type="button" data-mj="${t.id}:${m.id}">${esc(noteWhere(m.t))}${m.text ? ' · ' + esc(m.text) : ' · drawing'}</button><button class="x" type="button" data-md="${t.id}:${m.id}" aria-label="Delete note">✕</button></div>`).join('')}
+    ${on ? `<div><button class="btn small" type="button" data-mk="${t.id}" data-icon="pen-line">Add note here</button> <span class="muted">Pause on a moment, then draw or type.</span></div>` : ''}</div>`;
+}
+function bindNotes(box){
+  box.querySelectorAll('[data-mk]').forEach(b => b.addEventListener('click', addRunNote));
+  box.querySelectorAll('[data-mj]').forEach(b => b.addEventListener('click', async () => { const [tid, mid] = b.dataset.mj.split(':'), T = cur.takes.find(x => x.id === tid), m = T && (T.marks || []).find(x => x.id === mid); if (!m) return;
+    if (!UI.compare || UI.compare.id !== tid) await watchTake(T); aud.pause(); seek(m.t + 0.01); markKey = ''; needDraw = true; }));
+  box.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', async () => { const [tid, mid] = b.dataset.md.split(':'), T = cur.takes.find(x => x.id === tid); if (!T) return;
+    T.marks = (T.marks || []).filter(x => x.id !== mid); if (!T.marks.length) delete T.marks; await putProject(cur); renderTakes(); markKey = ''; needDraw = true; }));
+}
+function drawRunNotes(t){
+  const T = UI.compare, act = T && !takeVid.hidden && !document.querySelector('.mk-editor') ? SMarks.active(T.marks, t) : [], st = $('stage');
+  const key = act.map(m => m.id).join() + (act.length ? `|${st.clientWidth}x${st.clientHeight}|${st.className}|${takeVid.videoWidth}` : '');
+  if (key === markKey) return; markKey = key;
+  markLayer.hidden = !act.length; if (!act.length) return;
+  const s = st.getBoundingClientRect(), d = window.devicePixelRatio || 1, v = takeVid.getBoundingClientRect(), p = SMarks.picRect(takeVid), c = markLayer.getContext('2d');
+  markLayer.width = Math.round(s.width*d); markLayer.height = Math.round(s.height*d); c.clearRect(0, 0, markLayer.width, markLayer.height);
+  c.save(); c.beginPath(); c.rect((v.left - s.left)*d, (v.top - s.top)*d, v.width*d, v.height*d); c.clip();
+  SMarks.draw(c, act, {x:(p.x - s.left)*d, y:(p.y - s.top)*d, w:p.w*d, h:p.h*d}, takeVid.classList.contains('mirror'), d*Math.max(0.7, Math.min(1.4, s.width/700)));
+  c.restore();
+}
 function renderTakes(){
   const box = $('takes'), T = (cur.takes || []).map((t, i) => [t, i + 1]).reverse();
   $('recRef').textContent = UI.hasVideo ? "teacher's video" : 'formation';
   box.innerHTML = T.length ? T.map(([t, n]) => { const on = UI.compare && UI.compare.id === t.id;
-    return `<div class="take"><div><b>Run ${n}</b> · ${esc(whereAt(t.start))} · ${fmt(t.dur)}${t.rate !== 1 ? ` · ${Math.round(t.rate*100)}%` : ''}<div class="muted">${esc(new Date(t.created).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</div></div><button class="btn small ${on ? '' : 'primary'}" type="button" data-w="${t.id}" data-icon="circle-play">${on ? 'Stop watching' : 'Watch'}</button><button class="btn small" type="button" data-x="${t.id}" data-icon="download">Save</button><button class="btn small danger" type="button" data-d="${t.id}" data-icon="trash-2">Delete</button></div>`; }).join('') : '';
+    return `<div class="take"><div><b>Run ${n}</b> · ${esc(whereAt(t.start))} · ${fmt(t.dur)}${t.rate !== 1 ? ` · ${Math.round(t.rate*100)}%` : ''}<div class="muted">${esc(new Date(t.created).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</div></div><button class="btn small ${on ? '' : 'primary'}" type="button" data-w="${t.id}" data-icon="circle-play">${on ? 'Stop watching' : 'Watch'}</button><button class="btn small" type="button" data-x="${t.id}" data-icon="download">Save</button><button class="btn small danger" type="button" data-d="${t.id}" data-icon="trash-2">Delete</button>${notesHtml(t, on)}</div>`; }).join('') : '';
+  bindNotes(box);
   box.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => watchTake(cur.takes.find(t => t.id === b.dataset.w))));
   box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => openExport({take:cur.takes.find(t => t.id === b.dataset.x)})));
   box.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', async () => {
@@ -948,7 +1000,7 @@ tl.addEventListener('pointerup', () => { scrubbing = false; });
 const XTAPE = ['#F2C200','#E8508A','#19A7BC','#45A852','#F07B24','#9A6BF7'];
 let xJob = null, xResult = null;
 function exportSource(o){
-  if (o.take){ const T = o.take; return {kind:'take', key:`${cur.id}:take:${T.id}`, start:T.start, end:T.start + T.dur*T.rate, vt:t => (t - T.start)/T.rate, vrate:1/T.rate, mirror:null, label:`run from ${whereAt(T.start)}`, name:`${cur.title} - my run`}; }
+  if (o.take){ const T = o.take; return {kind:'take', key:`${cur.id}:take:${T.id}`, start:T.start, end:T.start + T.dur*T.rate, vt:t => (t - T.start)/T.rate, vrate:1/T.rate, mirror:null, marks:T.marks || null, label:`run from ${whereAt(T.start)}`, name:`${cur.title} - my run`}; }
   const off = (cur.video && cur.video.offset) || 0, fi = +$('repFrom').value || 0, ti = Math.max(fi, +$('repTo').value || 0), whole = fi === 0 && ti === cur.sections.length - 1;
   const vd = isFinite(vid.duration) && vid.duration > 0 ? vid.duration : dur();
   let a = whole ? 0 : phraseTime(cur.sections[fi].start), b = whole ? dur() : Math.min(dur(), phraseTime(Math.min(sectionEnd(ti), totalPhrases()) + 1));
@@ -1008,6 +1060,7 @@ async function makeExport(src, rate, withNote, progress){
   xa.playbackRate = rate; const vnom = rate*src.vrate; xv.playbackRate = vnom;
   const draw = t => {
     c.save(); if (src.mirror){ c.translate(W, 0); c.scale(-1, 1); } c.drawImage(xv, 0, 0, W, H); c.restore();
+    if (src.marks) SMarks.draw(c, SMarks.active(src.marks, t), {x:0, y:0, w:W, h:H}, !!src.mirror, Math.max(1, W/560));
     drawCounts(c, W, H, t, rate, withNote);
   };
   draw(src.start); mr.start(500);
@@ -1562,6 +1615,7 @@ function frame(){
   if (UI.compare && !takeVid.hidden){ const T = UI.compare, target = (t - T.start)/T.rate, len = isFinite(takeVid.duration) && takeVid.duration > 0 ? takeVid.duration : T.dur;
     if (target < 0 || target > len){ if (!takeVid.paused) takeVid.pause(); }
     else { if (Math.abs(takeVid.currentTime - target) > 0.25) takeVid.currentTime = target; const pr = UI.rate/T.rate; if (takeVid.playbackRate !== pr) takeVid.playbackRate = pr; if (!aud.paused && takeVid.paused) takeVid.play().catch(() => {}); if (aud.paused && !takeVid.paused) takeVid.pause(); } }
+  drawRunNotes(t);
   if (t === lastT && !needDraw) return;
   const pos = posAt(t), b = beatAt(t);
   if (pos.beat !== lastBeat){

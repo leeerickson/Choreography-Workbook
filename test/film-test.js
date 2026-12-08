@@ -57,6 +57,23 @@ const path = require('path'), fs = require('fs'), os = require('os');
   ok(Math.abs(await win.$eval('#takeVid', v => +getComputedStyle(v).opacity) - 0.3) < 0.01, 'the See-through slider changes how faint your run is');
   await win.click('#ghostRow [data-g="side"]'); await win.click('.take [data-w]');
   await win.evaluate(() => { wbCur.video = null; document.getElementById('vid').removeAttribute('src'); });
+  // notes on a filmed run: pause, draw, type, save; it shows at that moment
+  await win.click('.take [data-w]'); await win.waitForTimeout(300);
+  const t0 = await win.evaluate(() => wbCur.takes[0].start + 1);
+  await win.evaluate(t => { wbAud.currentTime = t; }, t0); await win.waitForTimeout(200);
+  await win.click('.take [data-mk]'); await win.waitForSelector('.mk-editor');
+  const bx = await win.$eval('.mk-canvas', c => { const r = c.getBoundingClientRect(); return {x:r.left, y:r.top, w:r.width, h:r.height}; });
+  await win.mouse.move(bx.x + bx.w*0.4, bx.y + bx.h*0.3); await win.mouse.down(); await win.mouse.move(bx.x + bx.w*0.5, bx.y + bx.h*0.45, {steps:6}); await win.mouse.move(bx.x + bx.w*0.6, bx.y + bx.h*0.3, {steps:6}); await win.mouse.up();
+  await win.fill('.mk-text', 'Arms higher on 5'); if (process.env.SHOTS) await win.screenshot({path: process.env.SHOTS + '/note-editor.png'}); await win.click('.mk-bar [data-a="save"]'); await win.waitForTimeout(300);
+  const mk = await win.evaluate(() => wbCur.takes[0].marks);
+  ok(mk && mk.length === 1 && mk[0].text === 'Arms higher on 5' && mk[0].strokes.length === 1 && mk[0].strokes[0].length > 4, 'a note (drawing and text) can be saved on a moment of the run');
+  ok((await win.textContent('#takes')).includes('Arms higher on 5'), 'the note is listed under the run');
+  await win.evaluate(t => { wbAud.currentTime = t + 0.5; }, t0); await win.waitForTimeout(300);
+  ok(!(await win.$eval('#markLayer', c => c.hidden)), 'the note shows on the run at that moment');
+  if (process.env.SHOTS) await win.screenshot({path: process.env.SHOTS + '/note-shown.png'});
+  await win.evaluate(t => { wbAud.currentTime = t + 5; }, t0); await win.waitForTimeout(300);
+  ok(await win.$eval('#markLayer', c => c.hidden), 'and goes away a few seconds later');
+  await win.click('.take [data-w]');
   // personal cue sheet in the printout
   await win.click('[data-tab="share"]'); await win.waitForTimeout(300);
   const who = await win.$eval('#prCue', s => s.options[2] && s.options[2].text);
