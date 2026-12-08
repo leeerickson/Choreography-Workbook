@@ -181,11 +181,13 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
     const sr = words[0].sampleRate, gap = Math.round(sr * 0.5), len = words.reduce((a, w) => a + w.length + gap, gap), buf = new AudioBuffer({length:len, sampleRate:sr, numberOfChannels:1}), d = buf.getChannelData(0);
     let at = gap; words.forEach(w => { d.set(w.getChannelData(0), at); at += w.length + gap; });
     const parts = SVoice.split(buf, 8), wrong = SVoice.split(buf, 6);
+    let found = 0; for (let n = 2; n <= 16 && !found; n++) if (SVoice.split(buf, n)) found = n;   // for the failure message
+    const lens = words.map(w => Math.round(w.duration * 1000));
     const back = parts && SVoice.unpack(SVoice.pack(parts[0]));
-    return {en, es, parts: parts ? parts.length : 0, wrong, back: back ? back.length > 1000 : false};
+    return {en, es, parts: parts ? parts.length : 0, wrong, back: back ? back.length > 1000 : false, found, sr, ctx: ac.sampleRate, lens};
   });
   ok(vc.en && vc.es, 'the built-in English and Spanish counting voices load');
-  ok(vc.parts === 8 && vc.wrong === null && vc.back, 'a recording of "one … eight" is cut into 8 counts (and a wrong number is refused)');
+  ok(vc.parts === 8 && vc.wrong === null && vc.back, 'a recording of "one … eight" is cut into 8 counts (and a wrong number is refused)' + (vc.parts === 8 ? '' : ` [${JSON.stringify(vc)}]`));
   await page.click('.song [data-a="open"] >> nth=0'); await page.waitForTimeout(600);
   await page.evaluate(() => { window.__said = []; const s = SVoice.say; SVoice.say = (ac, n, w) => { window.__said.push(n); return s(ac, n, w); }; });
   await page.click('#voiceBtn'); await page.click('#playBtn'); await page.waitForTimeout(7000); await page.click('#playBtn');
