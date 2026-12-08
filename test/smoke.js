@@ -86,6 +86,9 @@ const AdmZip = require('adm-zip');
   ok(['Intro from 8-count 1', 'Verse from 8-count 3', 'Chorus from 8-count 7', 'Bridge from 8-count 11', 'Final chorus from 8-count 13'].every(t => sug.includes(t)), `sections suggested from the demo music match its real sections (${sug.slice(0, 160)})`);
   await win.click('#sugNo');
   // curve a path, turn a dancer, stagger the move
+  // make sure nothing is playing (the stage redraws while the music moves, which slower machines can catch mid-click)
+  await win.evaluate(() => { if (!wbAud.paused) document.getElementById('playBtn').click(); wbAud.pause(); });
+  await win.waitForFunction(() => wbAud.paused, null, { timeout: 5000 });
   await win.click('[data-tab="forms"]'); await win.click('.fchip:has-text("Two lines")'); await win.waitForTimeout(300);
   await win.click('#fStage [data-id="d0"]'); await win.waitForTimeout(200);
   const hb = await (await win.$('#fStage [data-handle]')).boundingBox();
