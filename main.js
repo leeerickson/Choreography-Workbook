@@ -86,7 +86,12 @@ function buildMenu() {
       { label: 'Back to library', accelerator: 'CmdOrCtrl+L', click: cmd('library') },
       ...(mac ? [] : [{ type: 'separator' }, { role: 'quit', label: 'Exit' }])
     ]},
-    { label: 'Edit', submenu: [ { role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' } ] },
+    { label: 'Edit', submenu: [
+      // Undo/Redo go to the page: in a text box they undo typing, elsewhere they undo changes to the number.
+      { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: cmd('undo') },
+      { label: 'Redo', accelerator: mac ? 'Shift+Cmd+Z' : 'Ctrl+Y', click: cmd('redo') },
+      ...(mac ? [] : [{ label: 'Redo', accelerator: 'Ctrl+Shift+Z', click: cmd('redo'), visible: false }]),
+      { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' } ] },
     { label: 'View', submenu: [
       { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' },
       ...(app.isPackaged ? [] : [{ type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }])

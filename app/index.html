@@ -349,6 +349,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     <select id="pStyle" aria-label="Style">
       <option>Jazz</option><option>Contemporary</option><option>Lyrical</option><option>Ballet</option><option>Tap</option><option>Hip-hop</option><option>Musical theatre</option><option>Ballroom</option><option>Other</option>
     </select>
+    <button class="btn small" id="undoBtn" data-icon="undo-2" type="button" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button class="btn small" id="redoBtn" data-icon="redo-2" type="button" title="Redo (Ctrl+Y)" disabled>Redo</button>
   </div>
   <div class="banner" id="musicBanner" hidden>
     <span id="musicBannerText"></span>
@@ -439,7 +441,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       <div class="floor-wrap">
         <div class="floor-bar">
           <div><div class="floor-title">Formation now</div><div class="floor-sub" id="rFormName"></div></div>
-          <div class="view-toggle" role="group" aria-label="Stage view"><button type="button" data-view="aud" aria-pressed="true">Audience</button><button type="button" data-view="dan" aria-pressed="false">Dancer</button><button type="button" data-view="3d" aria-pressed="false" title="See the stage in 3D from the audience. Drag to move around.">3D</button></div>
+          <div class="view-toggle" role="group" aria-label="Stage view"><button type="button" data-view="aud" aria-pressed="true">Audience</button><button type="button" data-view="mir" aria-pressed="false" title="Like the studio mirror: what the dancers see when they face front">Mirror</button><button type="button" data-view="dan" aria-pressed="false">Dancer</button><button type="button" data-view="3d" aria-pressed="false" title="See the stage in 3D from the audience. Drag to move around.">3D</button></div>
         </div>
         <svg id="rStage" viewBox="0 0 400 310" aria-label="Stage showing where dancers are right now"><g class="st-static"></g><g class="st-dyn"></g></svg>
         <canvas class="stage3d" style="display:none" aria-label="The stage in 3D from the audience. Drag to move around; double-click for the centre seat."></canvas>
@@ -496,7 +498,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       <div class="floor-wrap">
         <div class="floor-bar">
           <div><div class="floor-title" id="fNow">Formation</div><div class="floor-sub" id="fNowSub"></div></div>
-          <div class="view-toggle" role="group" aria-label="Stage view"><button type="button" data-view="aud" aria-pressed="true">Audience</button><button type="button" data-view="dan" aria-pressed="false">Dancer</button><button type="button" data-view="3d" aria-pressed="false" title="See the stage in 3D from the audience. Drag to move around.">3D</button></div>
+          <div class="view-toggle" role="group" aria-label="Stage view"><button type="button" data-view="aud" aria-pressed="true">Audience</button><button type="button" data-view="mir" aria-pressed="false" title="Like the studio mirror: what the dancers see when they face front">Mirror</button><button type="button" data-view="dan" aria-pressed="false">Dancer</button><button type="button" data-view="3d" aria-pressed="false" title="See the stage in 3D from the audience. Drag to move around.">3D</button></div>
         </div>
         <svg id="fStage" viewBox="0 0 400 310" aria-label="Stage. Drag a dancer to move them."><g class="st-static"></g><g class="st-dyn"></g></svg>
         <canvas class="stage3d" style="display:none" aria-label="The stage in 3D from the audience. Drag to move around; double-click for the centre seat."></canvas>
@@ -572,7 +574,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
           <span class="label">Speed</span>
           <div class="inline"><select id="vSpeed" aria-label="Speed"><option value="1">100%</option><option value="0.9">90%</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="0.25">25% (slow motion)</option></select><span class="muted">Slower videos keep the music's pitch.</span></div>
           <span class="label">Stage</span>
-          <div class="inline" id="vFormRow"><select id="vView" aria-label="Stage view"><option value="aud">Audience view</option><option value="dan">Dancer view</option><option value="3d">3D from the audience</option></select>
+          <div class="inline" id="vFormRow"><select id="vView" aria-label="Stage view"><option value="aud">Audience view</option><option value="mir">Mirror view (as the dancers see it in the studio mirror)</option><option value="dan">Dancer view</option><option value="3d">3D from the audience</option></select>
             <select id="vDancer" aria-label="Highlight a dancer"></select></div>
           <span class="label">Video</span>
           <label class="inline" id="vIncVidLbl"><input type="checkbox" id="vIncVid" checked> Include the choreography video</label>
@@ -770,10 +772,38 @@ function demoProject(){
 
 /* ================= state ================= */
 let lib = [], cur = null;
+Object.defineProperty(window, "wbCur", {get: () => cur});   // lets the tests read the open number
 const UI = { tab:'rehearse', rate:1, countoff:true, clicks:false, loop:null, picking:false, pick:null, lastChip:null,
   sel:null, hl:null, snap:true, ghosts:true, duration:0, hasAudio:false, follow:'', counting:false, vidHidden:false };
 let saveTimer = null;
-function save(){ if (!cur) return; cur.updated = Date.now(); clearTimeout(saveTimer); const p = cur; saveTimer = setTimeout(() => putProject(p), 250); }
+function save(){ if (!cur) return; cur.updated = Date.now(); clearTimeout(saveTimer); const p = cur; saveTimer = setTimeout(() => putProject(p), 250); clearTimeout(hist.timer); hist.timer = setTimeout(histCommit, 400); }
+/* Undo and redo: every change to the number is remembered (changes made within a moment of each other, like typing,
+   count as one). Ctrl+Z / Ctrl+Y, the Edit menu, or the buttons on the project bar. */
+const hist = {undo:[], redo:[], last:null, busy:false, timer:null};
+const histFields = p => JSON.stringify({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage || null});
+function histUI(){ if (!$('undoBtn')) return; $('undoBtn').disabled = !hist.undo.length; $('redoBtn').disabled = !hist.redo.length; }
+function histReset(){ clearTimeout(hist.timer); hist.undo = []; hist.redo = []; hist.last = cur ? histFields(cur) : null; histUI(); }
+function histCommit(){
+  clearTimeout(hist.timer); if (!cur || hist.busy) return;
+  const now = histFields(cur); if (now === hist.last) return;
+  if (hist.last){ hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); }
+  hist.redo = []; hist.last = now; histUI();
+}
+function histRestore(from, to, word){
+  histCommit(); if (!cur || !from.length){ toast(`Nothing to ${word.toLowerCase()}.`); return; }
+  to.push(hist.last); const snap = from.pop(), o = JSON.parse(snap);
+  hist.busy = true;
+  Object.assign(cur, o); if (!o.stage) delete cur.stage;
+  hist.last = snap; cur.updated = Date.now(); putProject(cur);
+  if (UI.sel && !cur.dancers.some(d => d.id === UI.sel)) UI.sel = null;
+  if (UI.selProp && !cur.props.some(p => p.id === UI.selProp)) UI.selProp = null;
+  $('pTitle').value = cur.title; $('pStyle').value = cur.style || 'Other';
+  computeWarnings(); rStage.renderStatic(); fStage.renderStatic(); renderAll(); if (UI.tab === 'forms') renderFormsSide();
+  hist.busy = false; histUI(); toast(word === 'Undo' ? 'Undone.' : 'Redone.');
+}
+const histUndo = () => histRestore(hist.undo, hist.redo, 'Undo');
+const histRedo = () => histRestore(hist.redo, hist.undo, 'Redo');
+const inTextField = () => { const a = document.activeElement; return !!(a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|number|search|url|email)$/i.test(a.type)))); };
 
 /* ================= counting ================= */
 const word = () => cur.phrase === 8 ? '8-count' : `${cur.phrase}-count`;
@@ -855,7 +885,7 @@ const ptsD = pts => pts.length ? 'M' + pts.map(q => q[0].toFixed(1)+' '+q[1].toF
 function makeStage(svg, interactive){
   const wrap = svg.parentElement, cv = wrap.querySelector('canvas.stage3d');
   const st = {svg, view:'aud', interactive, sg:svg.querySelector('.st-static'), dg:svg.querySelector('.st-dyn'), cv, yaw:0, pitch:24};
-  st.g = () => SC.geom(stg(), st.view === 'dan' ? 'dan' : 'aud');
+  st.g = () => SC.geom(stg(), st.view === '3d' ? 'aud' : st.view);
   st.toS = (x,y) => st.g().toS(x,y);
   st.fromS = (X,Y) => st.g().fromS(X,Y);
   st.renderStatic = () => { const is3 = st.view === '3d'; svg.style.display = is3 ? 'none' : ''; if (cv) cv.style.display = is3 ? 'block' : 'none'; if (!is3) st.sg.innerHTML = SC.svgStatic(cur, {view:st.view, markerId:svg.id}); };
@@ -1104,7 +1134,7 @@ async function openProject(id){
   $('pTitle').value = cur.title; $('pStyle').value = cur.style || 'Other';
   updateMusicBanner(); computeWarnings();
   rStage.renderStatic(); fStage.renderStatic();
-  UI.compare = null; UI.rec = null; recUI(); renderTakes(); placeTake();
+  UI.compare = null; UI.rec = null; recUI(); renderTakes(); placeTake(); histReset();
   setTab(UI.tab); renderAll(); sizeCanvas();
   applyRate();
   window.scrollTo(0,0);
@@ -1118,6 +1148,8 @@ function updateMusicBanner(){
 function stopAll(){ cancelCountoff(); aud.pause(); vid.pause(); }
 async function closeProject(){ if (xJob) xJob.cancel = true; $('xSheet').hidden = true; await stopRec(); stopCompare(); stopAll(); if (cur) await putProject(cur); cur = null; $('projView').hidden = true; $('libView').hidden = false; refreshLib(); window.scrollTo(0,0); }
 $('backBtn').addEventListener('click', closeProject);
+$('undoBtn').addEventListener('click', () => histUndo());
+$('redoBtn').addEventListener('click', () => histRedo());
 $('homeBtn').addEventListener('click', () => { if (cur) closeProject(); });
 $('pTitle').addEventListener('input', e => { cur.title = e.target.value || 'Untitled'; save(); });
 $('pStyle').addEventListener('change', e => { cur.style = e.target.value; save(); });
@@ -1561,6 +1593,9 @@ function renderFPanel(force){
           <label class="inline muted" id="stagLenLbl" ${stag.order === 'together' || stag.order === 'custom' ? 'hidden' : ''}>each moving for <input type="number" id="stagLen" min="1" max="${len}" value="${Math.min(stag.len, len)}"> counts</label></div><span class="muted" style="font-size:12.5px">${esc(staggerSummary(S.idx))}</span></div>` : ''}`
         : '<p class="muted" style="margin:0">Opening formation: dancers start here.</p>'}
       <div class="field"><label class="label" for="fNote">Formation note</label><textarea id="fNote" rows="2" placeholder="Spacing, who's in front, entrances, focus…" style="width:100%">${esc(f.note||'')}</textarea></div>
+      <div class="field"><span class="label">Shape</span><div class="inline"><select id="fShape" aria-label="Shape">${SC.TEMPLATES.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select>
+        <button class="btn small" id="fShapeGo" data-icon="shapes" type="button" title="Put everyone in this shape. Each dancer gets the spot nearest where they were, so paths cross as little as possible.">Apply shape</button>
+        <button class="btn small" id="fUncross" data-icon="shuffle" type="button" title="Keep these spots but swap who stands where, so everyone travels the least and paths cross as little as possible">Fewest crossings</button></div></div>
       ${dbox}
       ${noteOf(f.at)}
       <div class="inline">${addBtn}<button class="btn small danger" id="delF" type="button">Delete formation</button></div></div>`;
@@ -1588,6 +1623,12 @@ function renderFPanel(force){
         ta.addEventListener('change', setT); tb.addEventListener('change', setT); }
       const sb = $('straightBtn'); if (sb) sb.addEventListener('click', () => straighten(f, d.id));
     }
+    const fromPos = () => S.idx > 0 ? F[S.idx-1].pos : f.pos, ids = cur.dancers.map(x => x.id);
+    const placeAll = (out, msg) => { f.pos = Object.assign({}, f.pos, out); delete f.paths; computeWarnings(); save(); needDraw = true; renderFPanel(true); renderWarnings(); renderCues(); toast(msg); };
+    $('fShapeGo').addEventListener('click', () => { if (!ids.length){ toast('Add dancers first.'); return; } const kind = $('fShape').value, t = SC.TEMPLATES.find(x => x.id === kind);
+      placeAll(SC.assignSpots(fromPos(), SC.templatePoints(kind, ids.length, stg()), ids), `${f.name}: ${t.label.toLowerCase()}. Drag anyone to adjust.`); });
+    $('fUncross').addEventListener('click', () => { const have = ids.filter(id => f.pos[id]); if (have.length < 2) return;
+      placeAll(SC.assignSpots(fromPos(), have.map(id => f.pos[id]), have), S.idx > 0 ? 'Swapped spots so everyone travels the least.' : 'This is the opening formation; nothing travels into it.'); });
     $('delF').addEventListener('click', () => { F.splice(S.idx,1); computeWarnings(); save(); lastIdx = null; needDraw = true; renderFPanel(true); renderWarnings(); toast(`Deleted ${f.name}.`); });
   }
   const add = $('addF'); if (add) add.addEventListener('click', addFormationHere);
@@ -1803,7 +1844,7 @@ function vWrap(c, text, maxW){
 }
 
 function vStage(c, L, songT, o){
-  const B = L.stage, k = B.w / 400, ST = stg(), P = SC.palette(ST), G = SC.geom(ST, o.view === 'dan' ? 'dan' : 'aud');
+  const B = L.stage, k = B.w / 400, ST = stg(), P = SC.palette(ST), G = SC.geom(ST, o.view === '3d' ? 'aud' : o.view);
   const toS = (x, y) => { const q = G.toS(x, y); return [B.x + q[0]*k, B.y + q[1]*k]; };
   c.fillStyle = VC.panel; vRound(c, B.x, B.y, B.w, B.h, 22); c.fill();
   const b = beatAt(songT), S = cur.formations.length ? stateAt(b) : null, sel = o.highlight;
@@ -1816,7 +1857,7 @@ function vStage(c, L, songT, o){
     c.fillStyle = P.solid; c.fillRect(fx, fy, fw, fh);
     const im = ST.floor === 'photo' ? SC.imageFor(ST.bg) : null;
     if (im){ c.save(); c.beginPath(); c.rect(fx, fy, fw, fh); c.clip(); const s2 = Math.max(fw/im.naturalWidth, fh/im.naturalHeight), iw = im.naturalWidth*s2, ih = im.naturalHeight*s2;
-      c.translate(fx + fw/2, fy + fh/2); if (o.view === 'dan') c.rotate(Math.PI); c.drawImage(im, -iw/2, -ih/2, iw, ih); c.restore(); c.fillStyle = 'rgba(10,12,22,.38)'; c.fillRect(fx, fy, fw, fh); }
+      c.translate(fx + fw/2, fy + fh/2); if (o.view === 'dan') c.rotate(Math.PI); else if (o.view === 'mir') c.scale(-1, 1); c.drawImage(im, -iw/2, -ih/2, iw, ih); c.restore(); c.fillStyle = 'rgba(10,12,22,.38)'; c.fillRect(fx, fy, fw, fh); }
     c.lineWidth = Math.max(1, k*0.6); c.strokeStyle = P.solidLine;
     for (let y = 4; y < ST.d; y += 4){ const [x1, y1] = toS(-ST.w/2, y), [x2, y2] = toS(ST.w/2, y); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
     c.setLineDash([4*k, 3*k]); [ST.d/3, ST.d*2/3].forEach(y => { const [x1, y1] = toS(-ST.w/2, y), [x2, y2] = toS(ST.w/2, y); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }); c.setLineDash([]);
@@ -1828,7 +1869,8 @@ function vStage(c, L, songT, o){
     vFont(c, 700, 8.5*k, VF.display, 'expanded'); c.fillStyle = VC.muted;
     const lab = (x, y, t, r) => { c.save(); c.translate(B.x + x*k, B.y + y*k); if (r) c.rotate(r*Math.PI/180); c.fillText(t, 0, 0); c.restore(); };
     const sx = Math.min(390, G.right + 10), sxl = Math.max(10, G.left - 10);
-    if (o.view !== 'dan'){ lab(200, G.top - 11, 'UPSTAGE'); lab(200, G.bottom + 31, 'AUDIENCE'); lab(sx, 155, 'STAGE LEFT', 90); lab(sxl, 155, 'STAGE RIGHT', -90); }
+    if (o.view === 'mir'){ lab(200, G.top - 11, 'UPSTAGE'); lab(200, G.bottom + 31, 'MIRROR (FRONT)'); lab(sx, 155, 'STAGE RIGHT', 90); lab(sxl, 155, 'STAGE LEFT', -90); }
+    else if (o.view !== 'dan'){ lab(200, G.top - 11, 'UPSTAGE'); lab(200, G.bottom + 31, 'AUDIENCE'); lab(sx, 155, 'STAGE LEFT', 90); lab(sxl, 155, 'STAGE RIGHT', -90); }
     else { lab(200, G.top - 23, 'AUDIENCE'); lab(200, G.bottom + 21, 'UPSTAGE'); lab(sx, 155, 'STAGE RIGHT', 90); lab(sxl, 155, 'STAGE LEFT', -90); }
   }
   if (!S){ vFont(c, 500, 14*k, VF.body); c.fillStyle = VC.muted; c.textAlign = 'center'; c.fillText('No formations in this number', B.x + B.w/2, B.y + B.h/2); return; }
@@ -2374,7 +2416,7 @@ function frame(){
 /* ================= keyboard ================= */
 document.addEventListener('keydown', e => {
   if (!cur || (e.target.closest && e.target.closest('input, textarea, select, .knob-dial'))) return;
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;   // Ctrl+Z / Ctrl+Y come through the Edit menu
   if (e.code === 'Space'){ e.preventDefault(); togglePlay(); }
   else if (e.key === 'ArrowLeft'){ e.preventDefault(); stepPhrase(-1); }
   else if (e.key === 'ArrowRight'){ e.preventDefault(); stepPhrase(1); }
@@ -2447,6 +2489,7 @@ $('updChk').addEventListener('change', e => setMeta('updOn', e.target.checked));
     else if (name === 'open') importShare(await window.workbook.openShare());
     else if (name === 'library'){ if (cur) closeProject(); }
     else if (name === 'updates') checkUpdates(true);
+    else if (name === 'undo' || name === 'redo'){ if (inTextField() || !cur) document.execCommand(name); else (name === 'undo' ? histUndo : histRedo)(); }
     else if (!cur) toast('Open a project first.');
     else if (name === 'share'){ setTab('share'); $('makeShare').click(); }
     else if (name === 'print'){ setTab('share'); $('printBtn').click(); }

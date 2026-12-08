@@ -4,7 +4,8 @@ const fs = require('fs'), path = require('path');
 const NAMES = ['undo-2','redo-2','music','users','armchair','theater','share-2','pencil','chevron-left','repeat','timer','flip-horizontal-2',
   'video','circle-play','download','trash-2','switch-camera','box','skip-back','skip-forward','play','pause','list-music','layout-grid','plus',
   'folder-open','archive','archive-restore','audio-lines','printer','file-down','film','check','x','sparkles','user-plus','refresh-cw','ruler',
-  'eye','camera','rotate-ccw','rotate-cw','map-pin','footprints','gauge','circle-stop','square','copy','user'];
+  'eye','camera','rotate-ccw','rotate-cw','map-pin','footprints','gauge','circle-stop','square','copy','user',
+  'shapes','shuffle','ghost','volume-2','message-square','pen-line','globe','languages','upload','file-text','layers','eraser','send'];
 const dir = path.join(path.dirname(require.resolve('lucide-static/package.json')), 'icons');
 const icons = {};
 for (const n of NAMES){ const svg = fs.readFileSync(path.join(dir, n + '.svg'), 'utf8'); icons[n] = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/\s*\n\s*/g, ''); }

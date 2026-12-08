@@ -106,7 +106,15 @@ function makeSong(file){
   await page.fill('#fName', 'Opening V'); await page.press('#fName', 'Tab'); await page.waitForTimeout(150);
   await page.selectOption('#fStag', 'front'); await page.waitForTimeout(150);
   ok((await page.textContent('#eStrip')).includes('Opening V'), 'formations can be renamed');
-  await page.click('#eClose');
+  const sp0 = await page.$$eval('#stageSvg [data-id] circle[fill]:not([fill="transparent"]):not([fill="none"])', c => c.map(e => e.getAttribute('cx') + ',' + e.getAttribute('cy')).join(' '));
+  await page.selectOption('#fShape', 'line'); await page.click('#fShapeGo'); await page.waitForTimeout(200);
+  const sp1 = await page.$$eval('#stageSvg [data-id] circle[fill]:not([fill="transparent"]):not([fill="none"])', c => c.map(e => e.getAttribute('cy')));
+  ok(sp1.length === 3 && new Set(sp1).size === 1, 'Apply shape puts everyone in one line');
+  await page.click('#eClose'); await page.click('#ebUndo'); await page.waitForTimeout(200);
+  ok(await page.$$eval('#stageSvg [data-id] circle[fill]:not([fill="transparent"]):not([fill="none"])', c => c.map(e => e.getAttribute('cx') + ',' + e.getAttribute('cy')).join(' ')) === sp0, 'Undo takes the shape back off');
+  await page.click('.view-toggle [data-view="mir"]'); await page.waitForTimeout(150);
+  ok((await page.textContent('#stageSvg')).includes('MIRROR (FRONT)'), 'Mirror view on the phone');
+  await page.click('.view-toggle [data-view="aud"]');
 
   // 6. Pinch to zoom (two pointers)
   await page.evaluate(() => {

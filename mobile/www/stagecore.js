@@ -42,8 +42,8 @@
     const k = Math.min(360 / st.w, 240 / st.d), half = st.d * k / 2, top = 155 - half, bottom = 155 + half;
     return {
       k, view, top, bottom, left: 200 - st.w * k / 2, right: 200 + st.w * k / 2,
-      toS: (x, y) => view === 'dan' ? [200 - x * k, top + y * k] : [200 + x * k, bottom - y * k],
-      fromS: (X, Y) => view === 'dan' ? [(200 - X) / k, (Y - top) / k] : [(X - 200) / k, (bottom - Y) / k]
+      toS: (x, y) => view === 'dan' ? [200 - x * k, top + y * k] : view === 'mir' ? [200 - x * k, bottom - y * k] : [200 + x * k, bottom - y * k],
+      fromS: (X, Y) => view === 'dan' ? [(200 - X) / k, (Y - top) / k] : view === 'mir' ? [(200 - X) / k, (bottom - Y) / k] : [(X - 200) / k, (bottom - Y) / k]
     };
   }
   function markLabel(st, n) {
@@ -126,6 +126,64 @@
     return t;
   }
 
+  /* ---------- formation templates and spot assignment ---------- */
+  const TEMPLATES = [
+    { id: 'line', label: 'One line' }, { id: 'lines2', label: 'Two lines' }, { id: 'windows', label: 'Staggered rows (windows)' },
+    { id: 'v', label: 'V (point downstage)' }, { id: 'inv', label: 'Inverted V (point upstage)' }, { id: 'diamond', label: 'Diamond' },
+    { id: 'circle', label: 'Circle' }, { id: 'arc', label: 'Arc (curved line)' }, { id: 'diagonal', label: 'Diagonal' },
+    { id: 'block', label: 'Block (grid)' }, { id: 'clump', label: 'Clump' }
+  ];
+  // n spots for a template, in feet, centred on the stage and kept inside it.
+  function templatePoints(kind, n, st) {
+    st = st || DEF; n = Math.max(1, n | 0);
+    const W = st.w / 2 - 1.5, mid = st.d * 0.45, gap = Math.max(2.5, Math.min(4, (st.w - 4) / Math.max(1, n - 1)));
+    const row = (m, y, g, off) => Array.from({ length: m }, (_, i) => [(i - (m - 1) / 2) * (g || gap) + (off || 0), y]);
+    let pts = [];
+    if (kind === 'line' && (n - 1) * gap > 2 * W) kind = 'lines2';   // too many for one line: two lines
+    if (kind === 'line') pts = row(n, mid, gap);
+    else if (kind === 'lines2' || kind === 'windows') { const f = Math.ceil(n / 2), b = n - f, g = Math.max(3, Math.min(4.5, (st.w - 4) / Math.max(1, f - 1)));
+      pts = row(f, mid - 2.5, g).concat(row(b, mid + 2.5, g, kind === 'windows' && b === f ? g / 2 : 0)); }
+    else if (kind === 'v' || kind === 'inv') { const km = Math.max(1, Math.ceil((n - 1) / 2)), hx = Math.min(2.6, W / km), vy = Math.min(2.4, (st.d - 3) / km),
+        sign = kind === 'v' ? 1 : -1, y0 = kind === 'v' ? Math.max(1.5, Math.min(mid - 4, st.d - 1.5 - km * vy)) : Math.min(st.d - 1.5, Math.max(mid + 4, 1.5 + km * vy));
+      for (let i = 0; i < n; i++) { const k = Math.ceil(i / 2), side = i % 2 ? -1 : 1; pts.push([i === 0 ? 0 : side * k * hx, y0 + sign * k * vy]); } }
+    else if (kind === 'diamond') { const rows = []; let left = n, w = 1, grow = true;
+      while (left > 0) { const m = Math.min(w, left); rows.push(m); left -= m; if (grow && left > w * 2 + 1) w++; else { grow = false; w = Math.max(1, w - 1); } }
+      const h = rows.length; rows.forEach((m, r) => pts.push(...row(m, mid + (r - (h - 1) / 2) * 3, 3.6))); }
+    else if (kind === 'circle') { const r = Math.min(Math.max(3, n * 3.2 / (2 * Math.PI)), Math.min(W, st.d / 2 - 1.5));
+      for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; pts.push([r * Math.sin(a), mid + r * Math.cos(a)]); } }
+    else if (kind === 'arc') { const r = Math.min(Math.max(5, n * 3.2 / Math.PI), W), span = Math.PI * 0.75;
+      for (let i = 0; i < n; i++) { const a = n === 1 ? 0 : -span / 2 + span * i / (n - 1); pts.push([r * Math.sin(a), mid - r * 0.45 + r * (1 - Math.cos(a))]); } }
+    else if (kind === 'diagonal') { const len = Math.min(Math.hypot(st.w - 4, st.d - 4), (n - 1) * 3.4), ang = Math.atan2(st.d - 4, st.w - 4);
+      for (let i = 0; i < n; i++) { const t = n === 1 ? 0 : i / (n - 1) - 0.5; pts.push([-t * len * Math.cos(ang), mid + t * len * Math.sin(ang)]); } }
+    else if (kind === 'block' || kind === 'clump') { const g = kind === 'clump' ? 2.2 : 3.4, cols = Math.ceil(Math.sqrt(n * (kind === 'clump' ? 1 : 1.6))), rows = Math.ceil(n / cols);
+      for (let r = 0; r < rows; r++) { const m = Math.min(cols, n - r * cols); pts.push(...row(m, mid + (r - (rows - 1) / 2) * g, g)); } }
+    else pts = row(n, mid, gap);
+    // keep the shape on the stage, then nudge apart anyone closer than about 2.5 ft (small stages, big casts)
+    pts = pts.slice(0, n).map(([x, y]) => [clamp(x, -W, W), clamp(y, 1.5, st.d - 1.5)]);
+    for (let it = 0; it < 200; it++) { let moved = false;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = pts[i], b = pts[j]; let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+        if (d >= 2.5) continue; if (d < 1e-6) { dx = 1; dy = 0.3; d = 1.04; } const push = (2.5 - d) / 2 / d; moved = true;
+        a[0] = clamp(a[0] - dx * push, -W, W); a[1] = clamp(a[1] - dy * push, 1.5, st.d - 1.5); b[0] = clamp(b[0] + dx * push, -W, W); b[1] = clamp(b[1] + dy * push, 1.5, st.d - 1.5); }
+      if (!moved) break; }
+    return pts.map(([x, y]) => [Math.round(x * 2) / 2, Math.round(y * 2) / 2]);
+  }
+  // Who goes to which spot: the shortest total travel from where everyone was, then pairs swapped while that helps,
+  // so paths cross as little as possible. prev: {id: [x, y]} (may be missing for some or all dancers).
+  function assignSpots(prev, pts, ids) {
+    const out = {}, have = ids.filter(id => prev && prev[id]), rest = ids.filter(id => !(prev && prev[id]));
+    if (!have.length) { ids.forEach((id, i) => { if (pts[i]) out[id] = pts[i].slice(); }); return out; }
+    const sq = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, pairs = [];
+    have.forEach(id => pts.forEach((p, j) => pairs.push([sq(prev[id], p), id, j])));
+    pairs.sort((a, b) => a[0] - b[0]);
+    const used = new Set(), done = new Set();
+    for (const [, id, j] of pairs) { if (done.has(id) || used.has(j)) continue; done.add(id); used.add(j); out[id] = pts[j].slice(); }
+    for (let pass = 0, better = true; better && pass < 30; pass++) { better = false;
+      for (let i = 0; i < have.length; i++) for (let j = i + 1; j < have.length; j++) { const A = have[i], B = have[j]; if (!out[A] || !out[B]) continue;
+        if (sq(prev[A], out[B]) + sq(prev[B], out[A]) + 1e-9 < sq(prev[A], out[A]) + sq(prev[B], out[B])) { const t = out[A]; out[A] = out[B]; out[B] = t; better = true; } } }
+    const free = pts.filter((_, j) => !used.has(j)); rest.forEach((id, i) => { if (free[i]) out[id] = free[i].slice(); });
+    return out;
+  }
+
   /* ---------- props ---------- */
   const isOn = s => !!(s && s.on);
   function propMoved(a, z) { const A = isOn(a), Z = isOn(z); if (!A && !Z) return false; if (A !== Z) return true; return Math.hypot(a.x - z.x, a.y - z.y) > 0.4 || (a.rot || 0) !== (z.rot || 0); }
@@ -190,7 +248,7 @@
     const [x0, y0] = g.toS(-st.w / 2, st.d), [x1, y1] = g.toS(st.w / 2, 0), fx = Math.min(x0, x1), fy = Math.min(y0, y1), fw = Math.abs(x1 - x0), fh = Math.abs(y1 - y0);
     const clip = `stclip-${opts.markerId || 'x'}`;
     let h = `<defs><clipPath id="${clip}"><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="3"/></clipPath></defs><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="3" fill="${P.fill}"/>`;
-    if (st.floor === 'photo' && st.bg) h += `<g clip-path="url(#${clip})"><image href="${esc(st.bg)}" x="${fx}" y="${fy}" width="${fw}" height="${fh}" preserveAspectRatio="xMidYMid slice" ${view === 'dan' ? `transform="rotate(180 ${fx + fw / 2} ${fy + fh / 2})"` : ''}/><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="rgba(10,12,22,.38)"/></g>`;
+    if (st.floor === 'photo' && st.bg) h += `<g clip-path="url(#${clip})"><image href="${esc(st.bg)}" x="${fx}" y="${fy}" width="${fw}" height="${fh}" preserveAspectRatio="xMidYMid slice" ${view === 'dan' ? `transform="rotate(180 ${fx + fw / 2} ${fy + fh / 2})"` : view === 'mir' ? `transform="translate(${2 * fx + fw} 0) scale(-1 1)"` : ''}/><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="rgba(10,12,22,.38)"/></g>`;
     if (P.planks) for (let x = -st.w / 2 + 2; x < st.w / 2; x += 2) { const [a, b] = g.toS(x, 0), [c, d] = g.toS(x, st.d); h += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#7A512D" stroke-width=".5" opacity=".6"/>`; }
     const third = [st.d / 3, st.d * 2 / 3];
     for (let y = 4; y < st.d; y += 4) { const [a, b] = g.toS(-st.w / 2, y), [c, d] = g.toS(st.w / 2, y); h += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${P.line}" stroke-width=".6"/>`; }
@@ -200,12 +258,13 @@
       if (Math.abs(x) > st.w / 2 - 0.01) continue; const major = Math.abs(x / st.spike - Math.round(x / st.spike)) < 0.01;
       const [a, b] = g.toS(x, 0), [c, d] = g.toS(x, st.d); h += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${x === 0 ? P.muted : P.line}" stroke-width="${x === 0 ? .9 : major ? .8 : .35}" ${x === 0 ? 'opacity=".55"' : ''}/>`;
     }
-    const fr = view === 'aud' ? 1 : -1;
+    const fr = view === 'dan' ? -1 : 1;
     M.forEach(m => { const [a, b] = g.toS(m.x, 0); h += `<rect x="${a - 3.5}" y="${b - 1.6}" width="7" height="3.2" fill="var(--tape-1, #F2C200)" transform="rotate(-6 ${a} ${b})"/><text x="${a}" y="${b + fr * 12 * fs + 3}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="${(M.length > 15 ? 7 : 8.5) * fs}" fill="var(--floor-ink, #E9EBF4)">${markLabel(st, m.n)}</text>`; });
     [['DS', st.d / 6], ['CS', st.d / 2], ['US', st.d * 5 / 6]].forEach(([t, y]) => { const [a, b] = g.toS(-st.w / 2 + 1.1 * 10 / g.k, y); h += `<text x="${a}" y="${b + 3}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="${6.5 * fs}" fill="${P.muted}">${t}</text>`; });
     const lab = (x, y, t, r) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="700" font-size="${8 * fs}" letter-spacing="1.6" fill="var(--floor-muted, #8F97B3)" ${r ? `transform="rotate(${r} ${x} ${y})"` : ''}>${t}</text>`;
     const sx = Math.min(390, g.right + 10), sxl = Math.max(10, g.left - 10);
-    h += view === 'aud' ? lab(200, g.top - 9, 'UPSTAGE') + lab(200, g.bottom + 29 * fs, 'AUDIENCE') + lab(sx, 155, 'STAGE LEFT', 90) + lab(sxl, 155, 'STAGE RIGHT', -90)
+    h += view === 'mir' ? lab(200, g.top - 9, 'UPSTAGE') + lab(200, g.bottom + 29 * fs, 'MIRROR (FRONT)') + lab(sx, 155, 'STAGE RIGHT', 90) + lab(sxl, 155, 'STAGE LEFT', -90)
+      : view === 'aud' ? lab(200, g.top - 9, 'UPSTAGE') + lab(200, g.bottom + 29 * fs, 'AUDIENCE') + lab(sx, 155, 'STAGE LEFT', 90) + lab(sxl, 155, 'STAGE RIGHT', -90)
       : lab(200, g.top - 25 * fs + 2, 'AUDIENCE') + lab(200, g.bottom + 17, 'UPSTAGE') + lab(sx, 155, 'STAGE RIGHT', 90) + lab(sxl, 155, 'STAGE LEFT', -90);
     if (opts.markerId) h += `<defs><marker id="arr-${opts.markerId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--floor-ink, #E9EBF4)"/></marker></defs>`;
     return h;
@@ -367,6 +426,6 @@
 
   const api = { DEF, STAGE_PRESETS, FLOORS, LABELS, clamp, stageOf, geom, marks, markLabel, spotText, faceText, faceVec, normDeg, usesFacing,
     travelStart, moveWindow, stateAt, pathPoints, midOf, ctrlFromMid, staggerTimings, isOn, propMoved, wingOf, propsAt, insideProp, checkSpacing,
-    palette, svgStatic, svgPath, svgFacing, render3D, imageFor, preloadImage, shade, EASE };
+    palette, svgStatic, svgPath, svgFacing, render3D, imageFor, preloadImage, shade, EASE, TEMPLATES, templatePoints, assignSpots };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StageCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

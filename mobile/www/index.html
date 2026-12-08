@@ -315,7 +315,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <div id="cardFloorSlot"><div class="floor" id="floorBox">
       <div class="floor-bar">
         <div><div class="floor-title">Formation</div><div class="floor-sub" id="formName"></div></div>
-        <div class="view-toggle" role="group" aria-label="Stage view"><button type="button" data-view="aud" aria-pressed="true">Audience</button><button type="button" data-view="dan" aria-pressed="false">Dancer</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div>
+        <div class="view-toggle" role="group" aria-label="Stage view"><button type="button" data-view="aud" aria-pressed="true">Audience</button><button type="button" data-view="mir" aria-pressed="false" title="Like the studio mirror">Mirror</button><button type="button" data-view="dan" aria-pressed="false">Dancer</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div>
       </div>
       <svg id="stageSvg" viewBox="0 0 400 310" aria-label="Where everyone is on stage right now"><g class="st-static"></g><g class="st-dyn"></g></svg>
       <canvas id="stage3d" style="display:none" aria-label="The stage in 3D from the audience. Swipe sideways to move around."></canvas>
@@ -595,7 +595,7 @@ function initials(d){ const f = (d.name.trim()[0]||'?').toUpperCase(); return cu
 
 const svg = $('stageSvg'), sg = svg.querySelector('.st-static'), dg = svg.querySelector('.st-dyn');
 const cv3 = $('stage3d'); let yaw = 0, pitch = 24;
-const geo = () => SC.geom(stg(), UI.view === 'dan' ? 'dan' : 'aud');
+const geo = () => SC.geom(stg(), UI.view === '3d' ? 'aud' : UI.view);
 function renderStatic(){
   const is3 = UI.view === '3d'; svg.style.display = is3 ? 'none' : ''; cv3.style.display = is3 ? 'block' : 'none';
   if (!is3) sg.innerHTML = SC.svgStatic(cur, {view:UI.view, big:true, markerId:'m'});
@@ -1286,6 +1286,8 @@ const SHEETS = {
           <select id="fEase"><option value="smooth" ${f.ease !== 'steady' ? 'selected' : ''}>Smooth start and stop</option><option value="steady" ${f.ease === 'steady' ? 'selected' : ''}>Steady walk</option></select></div>
           ${len > 1 ? `<div class="sfield"><span class="label">Who moves when</span><select id="fStag">${[['together','Everyone together'],['front','Front row first'],['back','Back row first'],['right','Stage right first'],['left','Stage left first'],['one','One at a time']].concat(stag.order === 'custom' ? [['custom','Set for each dancer']] : []).map(([v, t]) => `<option value="${v}" ${stag.order === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
             ${['together','custom'].includes(stag.order) ? '' : `<div class="srow"><span class="muted">each moving for</span><input type="number" id="fStagLen" min="1" max="${len}" value="${Math.min(stag.len, len)}"><span class="muted">counts</span></div>`}</div>` : ''}` : '<p class="muted">Opening formation: dancers start here.</p>'}
+        <div class="sfield"><span class="label">Shape</span><div class="srow"><select id="fShape">${SC.TEMPLATES.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select><button class="btn small" id="fShapeGo" data-icon="shapes" type="button">Apply</button></div>
+          <button class="btn small" id="fUncross" data-icon="shuffle" type="button" style="justify-self:start">Fewest crossings</button><span class="muted" style="font-size:12.5px">Each dancer takes the spot nearest where they were, so paths cross as little as possible.</span></div>
         <div class="sfield"><span class="label">Formation note</span><textarea id="fNote" rows="2" placeholder="Spacing, who's in front, entrances, focus…">${esc(f.note || '')}</textarea></div>
         ${warn}
         <div class="srow">${addBtn}<button class="btn small danger" id="fDel" type="button">Delete this formation</button></div>`;
@@ -1306,6 +1308,11 @@ const SHEETS = {
       const stag = () => { const order = r.querySelector('#fStag').value; if (order === 'custom') return; const el = r.querySelector('#fStagLen'), sl = Math.max(1, Math.min(len, parseInt(el ? el.value : Math.round(len/2), 10) || 1));
         change(() => { if (order === 'together'){ delete f.timing; delete f.stagger; } else { f.stagger = {order, len:sl}; const t = SC.staggerTimings(cur, i, order, sl); if (t) f.timing = t; else delete f.timing; } }); };
       on(r, '#fStag', 'change', stag); on(r, '#fStagLen', 'change', stag);
+      const fromPos = () => i > 0 ? F[i-1].pos : f.pos, ids = cur.dancers.map(x => x.id);
+      on(r, '#fShapeGo', 'click', () => { if (!ids.length) return; const kind = r.querySelector('#fShape').value, t = SC.TEMPLATES.find(x => x.id === kind);
+        change(() => { f.pos = Object.assign({}, f.pos, SC.assignSpots(fromPos(), SC.templatePoints(kind, ids.length, stg()), ids)); delete f.paths; }); toast(`${t.label}. Drag anyone to adjust.`); });
+      on(r, '#fUncross', 'click', () => { const have = ids.filter(id => f.pos[id]); if (have.length < 2) return;
+        change(() => { f.pos = Object.assign({}, f.pos, SC.assignSpots(fromPos(), have.map(id => f.pos[id]), have)); delete f.paths; }); toast(i > 0 ? 'Swapped spots so everyone travels the least.' : 'Opening formation: nothing travels into it.'); });
       on(r, '#fDel', 'click', e => { const b = e.target; if (b.dataset.armed !== '1'){ b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; return; } change(() => { F.splice(i, 1); }); toast(`Deleted ${f.name}.`); });
     }
   },

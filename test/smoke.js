@@ -53,6 +53,26 @@ const AdmZip = require('adm-zip');
   await win.click('[data-tab="share"]'); await win.waitForTimeout(300);
   ok((await win.textContent('#paper')).includes('Bring Chair A on from stage right'), 'printout lists who moves which prop');
 
+  // 0.10: shapes, fewest crossings, mirror view, undo/redo
+  await win.click('[data-tab="forms"]'); await win.click('.fchip:has-text("Bridge rows")'); await win.waitForTimeout(400);
+  const posNow = () => win.evaluate(() => JSON.stringify(wbCur.formations.find(f => f.name === 'Bridge rows').pos));
+  const before = await posNow();
+  await win.selectOption('#fShape', 'circle'); await win.click('#fShapeGo'); await win.waitForTimeout(600);
+  const circ = await posNow();
+  ok(circ !== before && (await win.evaluate(() => { const p = Object.values(wbCur.formations.find(f => f.name === 'Bridge rows').pos); let m = 99; for (let i = 0; i < p.length; i++) for (let j = i+1; j < p.length; j++) m = Math.min(m, Math.hypot(p[i][0]-p[j][0], p[i][1]-p[j][1])); return m; })) >= 2, 'Apply shape puts everyone in a circle, at least 2 ft apart');
+  await win.click('#fUncross'); await win.waitForTimeout(600);
+  ok(await win.evaluate(() => { const F = wbCur.formations, i = F.findIndex(f => f.name === 'Bridge rows'), a = F[i-1].pos, b = F[i].pos, ids = Object.keys(b), d = (x, y) => (x[0]-y[0])**2 + (x[1]-y[1])**2;
+    for (const x of ids) for (const y of ids) if (x < y && a[x] && a[y] && d(a[x], b[y]) + d(a[y], b[x]) < d(a[x], b[x]) + d(a[y], b[y]) - 1e-6) return false; return true; }), 'Fewest crossings leaves no pair that would travel less by swapping');
+  await win.click('#fStageWrap [data-view="mir"], .view-toggle [data-view="mir"] >> nth=-1').catch(async () => win.click('.view-toggle [data-view="mir"] >> nth=-1'));
+  await win.waitForTimeout(300);
+  ok((await win.textContent('#fStage')).includes('MIRROR (FRONT)'), 'Mirror view labels the front as the mirror');
+  await win.click('.view-toggle [data-view="aud"] >> nth=-1');
+  let undos = 0;
+  while (undos < 4 && await posNow() !== before && !(await win.$eval('#undoBtn', b => b.disabled))){ await win.click('#undoBtn'); await win.waitForTimeout(300); undos++; }
+  ok(await posNow() === before, 'Undo puts Bridge rows back as it was');
+  await win.click('#redoBtn'); await win.waitForTimeout(300);
+  ok(await posNow() === circ, 'Redo brings the circle back');
+  await win.click('#undoBtn'); await win.waitForTimeout(300);
   // 0.4: shared stage engine is the same file in both apps
   ok(fs.readFileSync(path.join(__dirname, '..', 'app', 'stagecore.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '..', 'mobile', 'www', 'stagecore.js'), 'utf8'), 'app/stagecore.js and mobile/www/stagecore.js are identical (npm run sync-core)');
   // sections suggested from the music
