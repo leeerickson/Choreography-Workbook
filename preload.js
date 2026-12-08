@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('workbook', {
   onUpdateProgress: fn => ipcRenderer.on('update:progress', (_e, p) => fn(p)),
   chooseVideoPath: (name, ext) => ipcRenderer.invoke('video:choose', { name, ext }),
   writeVideo: (filePath, data) => ipcRenderer.invoke('video:write', { filePath, data }),
+  setLang: l => ipcRenderer.invoke('lang:set', l),
   wpGet: () => ipcRenderer.invoke('wp:get'),
   wpSave: creds => ipcRenderer.invoke('wp:save', creds),
   wpForget: () => ipcRenderer.invoke('wp:forget'),

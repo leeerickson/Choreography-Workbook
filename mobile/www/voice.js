@@ -93,7 +93,7 @@
   // On start: your saved recording and the voice you chose last time.
   async function init(o) {
     try { const m = await o.getMeta('voiceMine', null); if (m && m.length) setMine(m.map(unpack)); } catch (_) {}
-    let w = 'en'; try { w = localStorage.getItem('voiceWhich') || 'en'; } catch (_) {}
+    let w = root.SI18N && root.SI18N.lang === 'es' ? 'es' : 'en'; try { w = localStorage.getItem('voiceWhich') || w; } catch (_) {}
     which = w === 'mine' && !bufs.mine ? 'en' : w;
   }
   root.SVoice = { panelHtml, bindPanel, init, decode, load, say, click, setMine, split, pack, unpack, ready, get which() { return which; }, hasMine: () => !!bufs.mine };

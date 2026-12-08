@@ -195,6 +195,18 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   await page.click('#voiceSetBtn'); await page.waitForTimeout(150);
   ok((await page.textContent('#eTitle')) === 'Spoken counts' && (await page.$$('#vcWhich option')).length === 3, 'Voice… lets you choose the voice or record your own');
   await page.click('#eClose');
+
+  // Español: the library, player and sheets switch over; dancer names and notes stay as written
+  await page.click('#backBtn').catch(() => {}); await page.waitForTimeout(300);
+  await page.selectOption('select[data-lang-picker]', 'es'); await page.waitForLoadState('load'); await page.waitForSelector('.song'); await page.waitForTimeout(400);
+  const libEs = await page.textContent('body');
+  ok(await page.evaluate(() => document.documentElement.lang) === 'es' && /Abrir|canciones/i.test(libEs), 'choosing Español switches the phone app to Spanish');
+  await page.click('.song [data-a="open"] >> nth=0'); await page.waitForTimeout(800);
+  await page.click('#voiceSetBtn'); await page.waitForTimeout(150);
+  ok((await page.textContent('#eTitle')) === 'Tiempos en voz alta' && await page.$eval('#vcWhich', s => s.value) === 'es', 'sheets are in Spanish and counts use the Spanish voice');
+  await page.click('#eClose');
+  if (process.env.MISSING) console.log(JSON.stringify(await page.evaluate(() => SI18N.missing()), null, 1));
+  await page.evaluate(() => localStorage.setItem('lang', 'en'));
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); server.close();
 })().catch(e => { console.error(e); process.exit(1); });

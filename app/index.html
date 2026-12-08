@@ -353,7 +353,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     </div>
   </div>
   <div class="lib-tools">
-    <label class="inline muted">Order <select id="libSort" aria-label="Order songs by"><option value="recent">Recently opened</option><option value="custom">My order (drag to arrange)</option><option value="az">A to Z</option></select></label>
+    <label class="inline muted"><span>Language</span> <select data-lang-picker aria-label="Language"></select></label><label class="inline muted">Order <select id="libSort" aria-label="Order songs by"><option value="recent">Recently opened</option><option value="custom">My order (drag to arrange)</option><option value="az">A to Z</option></select></label>
     <span class="spacer"></span>
     <button class="btn small" id="backupBtn" data-icon="archive" type="button">Back up library…</button>
     <button class="btn small" id="restoreBtn" data-icon="archive-restore" type="button">Restore a backup…</button>
@@ -391,7 +391,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     <div class="tnow"><b id="tWhere">Intro 1 · 1</b><span><span id="tCur">0:00.0</span> / <span id="tDur">0:00</span></span></div>
     <button class="loopchip" id="loopChip" type="button" hidden title="Clear loop"></button>
     <span class="spacer"></span>
-    <div class="seg" role="radiogroup" aria-label="Playback speed">
+    <div class="seg" data-knob role="radiogroup" aria-label="Playback speed">
       <input type="radio" name="speed" id="sp25" value="0.25"><label for="sp25" title="Slow motion">25%</label>
       <input type="radio" name="speed" id="sp50" value="0.5"><label for="sp50">50%</label>
       <input type="radio" name="speed" id="sp75" value="0.75"><label for="sp75">75%</label>
@@ -689,6 +689,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 </div>
 <div id="printRoot" aria-hidden="true"></div>
 
+<script src="i18n-es.js"></script>
+<script src="i18n.js"></script>
 <script src="vendor/mp4-muxer.js"></script>
 <script src="stagecore.js"></script>
 <script src="icons.js"></script>
@@ -1235,7 +1237,7 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-goto
 
 /* ================= transport ================= */
 function applyRate(){ aud.playbackRate = UI.rate; aud.preservesPitch = true; aud.webkitPreservesPitch = true; vid.playbackRate = UI.rate; $('speedBadge').hidden = UI.rate === 1; $('speedBadge').textContent = `${Math.round(UI.rate*100)}% speed`; }
-if (window.SControls) SControls.knob(document.querySelector('.seg[aria-label="Playback speed"]'), {size:58, pad:40});
+if (window.SControls) SControls.knob(document.querySelector('.seg[data-knob]'), {size:58, pad:40});
 document.querySelectorAll('input[name="speed"]').forEach(r => r.addEventListener('change', e => { UI.rate = parseFloat(e.target.value); applyRate(); }));
 function toggleBtn(id, key, after){ const b = $(id); b.addEventListener('click', () => { UI[key] = !UI[key]; b.setAttribute('aria-pressed', String(UI[key])); after && after(); }); }
 toggleBtn('coBtn','countoff'); toggleBtn('clickBtn','clicks', () => getAC());
@@ -1279,6 +1281,7 @@ function vcBeat(pos, t){   // called when the count changes: line up the next co
 aud.addEventListener('pause', vcStop); aud.addEventListener('seeking', vcStop);
 $('voiceBtn').setAttribute('aria-pressed', String(UI.voice));
 $('voiceBtn').addEventListener('click', () => { UI.voice = !UI.voice; $('voiceBtn').setAttribute('aria-pressed', String(UI.voice)); try { localStorage.setItem('voiceOn', UI.voice ? '1' : '0'); } catch(_){} if (UI.voice){ const a = getAC(); if (a) SVoice.load(a, SVoice.which); } else vcStop(); });
+if (window.workbook && window.workbook.setLang) window.workbook.setLang(SI18N.lang);
 const vcOpts = {getAC, getMeta, setMeta, toast, count: () => Math.min(12, (cur && cur.phrase) || 8)};
 SVoice.init(vcOpts);
 $('voiceSetBtn').addEventListener('click', () => { const P = $('voicePanel'), open = P.hidden; P.hidden = !open; $('voiceSetBtn').setAttribute('aria-expanded', String(open)); if (open){ P.innerHTML = '<div class="panel-head"><h2>Spoken counts</h2></div>' + SVoice.panelHtml(vcOpts); SVoice.bindPanel(P, vcOpts); } });

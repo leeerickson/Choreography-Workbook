@@ -67,6 +67,11 @@ function sendOpen(filePath) {
 }
 
 /* ---------- menu ---------- */
+// The menu follows the language chosen in the app (it tells us with lang:set).
+let menuLang = 'en';
+const MENU_ES = {"File": "Archivo", "New project from a song…": "Proyecto nuevo desde una canción…", "Open share file…": "Abrir archivo compartido…", "Save share file…": "Guardar archivo compartido…", "Print…": "Imprimir…", "Save printout as PDF…": "Guardar impresión como PDF…", "Make video…": "Crear video…", "Back to library": "Volver a la biblioteca", "Exit": "Salir", "Edit": "Editar", "Undo": "Deshacer", "Redo": "Rehacer", "View": "Ver", "Help": "Ayuda", "Keyboard shortcuts": "Atajos de teclado", "Check for updates…": "Buscar actualizaciones…", "About Choreographers Workbook": "Acerca de Choreographers Workbook", "About": "Acerca de"};
+const L = s => (menuLang === 'es' && MENU_ES[s]) || s;
+ipcMain.handle('lang:set', (_e, l) => { l = l === 'es' ? 'es' : 'en'; if (l !== menuLang) { menuLang = l; buildMenu(); } });
 function buildMenu() {
   const cmd = name => () => win && win.webContents.send('menu', name);
   const mac = process.platform === 'darwin';
@@ -74,35 +79,36 @@ function buildMenu() {
     ...(mac ? [{ label: app.name, submenu: [
       { role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }
     ]}] : []),
-    { label: 'File', submenu: [
-      { label: 'New project from a song…', accelerator: 'CmdOrCtrl+N', click: cmd('new') },
-      { label: 'Open share file…', accelerator: 'CmdOrCtrl+O', click: cmd('open') },
+    { label: L('File'), submenu: [
+      { label: L('New project from a song…'), accelerator: 'CmdOrCtrl+N', click: cmd('new') },
+      { label: L('Open share file…'), accelerator: 'CmdOrCtrl+O', click: cmd('open') },
       { type: 'separator' },
-      { label: 'Save share file…', accelerator: 'CmdOrCtrl+S', click: cmd('share') },
-      { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: cmd('print') },
-      { label: 'Save printout as PDF…', accelerator: 'CmdOrCtrl+Shift+P', click: cmd('pdf') },
-      { label: 'Make video…', accelerator: 'CmdOrCtrl+Shift+V', click: cmd('video') },
+      { label: L('Save share file…'), accelerator: 'CmdOrCtrl+S', click: cmd('share') },
+      { label: L('Print…'), accelerator: 'CmdOrCtrl+P', click: cmd('print') },
+      { label: L('Save printout as PDF…'), accelerator: 'CmdOrCtrl+Shift+P', click: cmd('pdf') },
+      { label: L('Make video…'), accelerator: 'CmdOrCtrl+Shift+V', click: cmd('video') },
       { type: 'separator' },
-      { label: 'Back to library', accelerator: 'CmdOrCtrl+L', click: cmd('library') },
-      ...(mac ? [] : [{ type: 'separator' }, { role: 'quit', label: 'Exit' }])
+      { label: L('Back to library'), accelerator: 'CmdOrCtrl+L', click: cmd('library') },
+      ...(mac ? [] : [{ type: 'separator' }, { role: 'quit', label: L('Exit') }])
     ]},
-    { label: 'Edit', submenu: [
+    { label: L('Edit'), submenu: [
       // Undo/Redo go to the page: in a text box they undo typing, elsewhere they undo changes to the number.
-      { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: cmd('undo') },
-      { label: 'Redo', accelerator: mac ? 'Shift+Cmd+Z' : 'Ctrl+Y', click: cmd('redo') },
-      ...(mac ? [] : [{ label: 'Redo', accelerator: 'Ctrl+Shift+Z', click: cmd('redo'), visible: false }]),
+      { label: L('Undo'), accelerator: 'CmdOrCtrl+Z', click: cmd('undo') },
+      { label: L('Redo'), accelerator: mac ? 'Shift+Cmd+Z' : 'Ctrl+Y', click: cmd('redo') },
+      ...(mac ? [] : [{ label: L('Redo'), accelerator: 'Ctrl+Shift+Z', click: cmd('redo'), visible: false }]),
       { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' } ] },
-    { label: 'View', submenu: [
+    { label: L('View'), submenu: [
       { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' },
       ...(app.isPackaged ? [] : [{ type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }])
     ]},
-    { label: 'Help', submenu: [
-      { label: 'Keyboard shortcuts', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Keyboard shortcuts', message: 'Keyboard shortcuts',
-          detail: 'Space: play or pause\n← →: back or forward one 8-count\nL: loop this 8-count\nM: mirror video\nCtrl+N: new project\nCtrl+O: open share file\nCtrl+S: save share file\nCtrl+P: print' }) },
-      { label: 'Check for updates…', click: cmd('updates') },
+    { label: L('Help'), submenu: [
+      { label: L('Keyboard shortcuts'), click: () => dialog.showMessageBox(win, { type: 'info', title: L('Keyboard shortcuts'), message: L('Keyboard shortcuts'),
+          detail: menuLang === 'es' ? 'Espacio: reproducir o pausar\n← →: atrás o adelante 8 tiempos\nL: repetir estos 8 tiempos\nM: video en espejo\nCtrl+N: proyecto nuevo\nCtrl+O: abrir archivo compartido\nCtrl+S: guardar archivo compartido\nCtrl+P: imprimir'
+            : 'Space: play or pause\n← →: back or forward one 8-count\nL: loop this 8-count\nM: mirror video\nCtrl+N: new project\nCtrl+O: open share file\nCtrl+S: save share file\nCtrl+P: print' }) },
+      { label: L('Check for updates…'), click: cmd('updates') },
       { type: 'separator' },
-      { label: 'About Choreographers Workbook', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About', message: `Choreographers Workbook ${versionText()}`,
-          detail: 'Build, rehearse, print and share choreography. No account needed: your projects stay on this PC.' }) }
+      { label: L('About Choreographers Workbook'), click: () => dialog.showMessageBox(win, { type: 'info', title: L('About'), message: `Choreographers Workbook ${versionText()}`,
+          detail: menuLang === 'es' ? 'Crea, ensaya, imprime y comparte coreografías. Sin cuentas: tus proyectos se quedan en esta PC.' : 'Build, rehearse, print and share choreography. No account needed: your projects stay on this PC.' }) }
     ]}
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

@@ -251,6 +251,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <div class="banner" id="appUpd" hidden><span id="appUpdText"></span><button class="btn small primary" id="appUpdGo" data-icon="download" type="button">Download</button><button class="btn small" id="appUpdLater" type="button">Later</button></div>
   <div id="songs"></div>
   <p class="foot" id="libFoot">Files you open stay on this device. Nothing is uploaded.</p>
+  <div class="row foot"><label class="row" style="gap:8px"><span>Language</span> <select data-lang-picker aria-label="Language"></select></label></div>
   <div class="row foot" id="updRow" hidden><label class="row" style="gap:8px"><input type="checkbox" id="updChk" checked> Check for new versions</label><button class="btn small" id="updNow" data-icon="refresh-cw" type="button">Check now</button><span id="updMsg"></span></div>
 </section>
 
@@ -302,7 +303,7 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   </div>
 
   <div class="row speedrow" style="margin-bottom:12px">
-    <div class="seg" role="radiogroup" aria-label="Speed">
+    <div class="seg" data-knob role="radiogroup" aria-label="Speed">
       <input type="radio" name="speed" id="sp25" value="0.25"><label for="sp25" title="Slow motion">25%</label>
       <input type="radio" name="speed" id="sp50" value="0.5"><label for="sp50">50%</label>
       <input type="radio" name="speed" id="sp75" value="0.75"><label for="sp75">75%</label>
@@ -404,6 +405,8 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="i18n-es.js"></script>
+<script src="i18n.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="stagecore.js"></script>
 <script src="icons.js"></script>
@@ -933,7 +936,7 @@ function step(dir){ const t = aud.currentTime || 0, pos = posAt(t); let p = pos.
   if (dir < 0){ const into = t - phraseTime(Math.max(1,p)); p = (p >= 1 && into > beatLen()*0.5) ? p : p - 1; } else p = p + 1;
   if (p < 1) seek(0); else seek(phraseTime(p) + 0.001); }
 $('prevBtn').addEventListener('click', () => step(-1)); $('nextBtn').addEventListener('click', () => step(1));
-if (window.SControls) SControls.knob(document.querySelector('.seg[aria-label="Speed"]'), {size:70});
+if (window.SControls) SControls.knob(document.querySelector('.seg[data-knob]'), {size:70});
 document.querySelectorAll('input[name="speed"]').forEach(r => r.addEventListener('change', e => { UI.rate = parseFloat(e.target.value); aud.playbackRate = UI.rate; aud.preservesPitch = true; aud.webkitPreservesPitch = true; vid.playbackRate = UI.rate; $('speedBadge').hidden = UI.rate === 1; $('speedBadge').textContent = `${Math.round(UI.rate*100)}%`; }));
 $('coBtn').addEventListener('click', () => { UI.countoff = !UI.countoff; $('coBtn').setAttribute('aria-pressed', String(UI.countoff)); });
 $('vidBtn').addEventListener('click', () => { UI.vidOn = !UI.vidOn; if (!UI.vidOn) vid.pause(); placeFloor(); });
