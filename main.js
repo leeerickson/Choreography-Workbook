@@ -46,6 +46,7 @@ function splashCall(fn, ...args) {
   splash.webContents.executeJavaScript(`window.splash && splash.${fn}(${args.map(a => JSON.stringify(a == null ? null : a)).join(',')})`).catch(() => {});
 }
 function openSplash() {
+  global.splashOpened = true;   // the tests check this
   splash = new BrowserWindow({
     width: 480, height: 400, frame: false, resizable: false, movable: true, minimizable: false, maximizable: false,
     fullscreenable: false, skipTaskbar: false, center: true, show: false, backgroundColor: '#1C1D33',

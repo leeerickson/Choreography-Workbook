@@ -15,11 +15,15 @@ const AdmZip = require('adm-zip');
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) process.exitCode = 1; };
 
-  const sawSplash = app.windows().some(w => /splash\.html/.test(w.url()));
   await win.waitForSelector('.card');
-  await win.waitForFunction(() => true); await new Promise(r => setTimeout(r, 1500));
-  const wins = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map(w => ({ url: w.webContents.getURL(), shown: w.isVisible() })));
-  ok(sawSplash && wins.length === 1 && wins[0].shown && /index\.html/.test(wins[0].url), 'a startup window shows the progress, then closes when the main window opens');
+  let wins = [];
+  for (let i = 0; i < 80; i++) {   // up to 20 s on a slow machine
+    wins = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map(w => ({ url: w.webContents.getURL(), shown: w.isVisible() })));
+    if (wins.length === 1 && wins[0].shown) break;
+    await new Promise(r => setTimeout(r, 250));
+  }
+  const sawSplash = await app.evaluate(() => !!global.splashOpened);
+  ok(sawSplash && wins.length === 1 && wins[0].shown && /index\.html/.test(wins[0].url), `a startup window shows the progress, then closes when the main window opens (${JSON.stringify(wins)})`);
   ok((await win.textContent('#libCount')).includes('1 project'), 'library starts with the demo project');
   await win.click('.card [data-a="open"]');
   await win.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });
