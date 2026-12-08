@@ -19,6 +19,11 @@ contextBridge.exposeInMainWorld('workbook', {
   onUpdateProgress: fn => ipcRenderer.on('update:progress', (_e, p) => fn(p)),
   chooseVideoPath: (name, ext) => ipcRenderer.invoke('video:choose', { name, ext }),
   writeVideo: (filePath, data) => ipcRenderer.invoke('video:write', { filePath, data }),
+  wpGet: () => ipcRenderer.invoke('wp:get'),
+  wpSave: creds => ipcRenderer.invoke('wp:save', creds),
+  wpForget: () => ipcRenderer.invoke('wp:forget'),
+  wpPublish: payload => ipcRenderer.invoke('wp:publish', payload),
+  wpOpen: link => ipcRenderer.invoke('wp:open', link),
   onIncomingShare: fn => ipcRenderer.on('share:incoming', (_e, share) => fn(share)),
   onMenu: fn => ipcRenderer.on('menu', (_e, name) => fn(name))
 });

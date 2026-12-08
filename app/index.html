@@ -591,6 +591,25 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
           <button class="btn small" id="revealShare" data-icon="folder-open" type="button">Show in folder</button>
         </div>
       </div>
+      <div class="panel" id="webPanel">
+        <div class="panel-head"><h2>Put it on your website</h2><span class="muted" id="wpWho"></span></div>
+        <p class="muted" style="margin:0 0 10px">Publishes this number to your WordPress site as a page with the Dance Player on it, so dancers can practise in their browser. Your site needs the Dance Player plugin.</p>
+        <div id="wpSignIn" class="fgrid">
+          <div class="field"><label class="label" for="wpSite">Website address</label><input type="text" id="wpSite" placeholder="https://yourstudio.com" style="width:100%" autocomplete="url"></div>
+          <div class="inline"><div class="field" style="flex:1"><label class="label" for="wpUser">WordPress username</label><input type="text" id="wpUser" style="width:100%" autocomplete="username"></div>
+            <div class="field" style="flex:1"><label class="label" for="wpPass">Application password</label><input type="password" id="wpPass" style="width:100%" autocomplete="off" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx"></div></div>
+          <p class="muted" style="margin:0; font-size:12.5px">Make one in WordPress under Users → Profile → Application Passwords. It's not your real password, it's kept encrypted on this computer, and you can revoke it there any time.</p>
+          <div class="inline"><button class="btn primary" id="wpSaveBtn" data-icon="check" type="button">Sign in</button><span class="muted" id="wpMsg"></span></div>
+        </div>
+        <div id="wpPub" class="fgrid" hidden>
+          <div class="radio-row"><label><input type="radio" name="wpKind" value="light" checked><span><b>Counts, notes and formations</b> <span class="muted">(dancers open the music themselves)</span></span></label>
+            <label><input type="radio" name="wpKind" value="full"><span><b>Include the music</b> <span class="muted">(only music you have the rights to put online)</span></span></label></div>
+          <div class="inline"><select id="wpStatus" aria-label="Page status"><option value="draft">As a draft (check it first)</option><option value="publish">Published (live now)</option></select>
+            <button class="btn primary" id="wpGo" data-icon="upload" type="button">Publish to my site</button></div>
+          <div class="inline" id="wpDone" hidden><span id="wpDoneMsg"></span><button class="btn small" id="wpView" data-icon="globe" type="button">Open the page</button></div>
+          <div class="inline"><button class="x" id="wpOut" type="button">Sign out of this site</button><span class="muted" id="wpPubMsg"></span></div>
+        </div>
+      </div>
       <div class="panel" id="videoPanel">
         <div class="panel-head"><h2>Make a video</h2></div>
         <p class="muted" style="margin:0 0 12px">An MP4 of the formations moving to the music, with the counts, notes and timeline. Send it to dancers and parents who don't have the app, or post it to your studio's page.</p>
@@ -1207,7 +1226,7 @@ function setTab(t){
   ['rehearse','counts','forms','share'].forEach(x => $('tab-'+x).hidden = x !== t);
   if (t === 'counts'){ renderGrid(); renderSheet(); }
   if (t === 'forms'){ lastIdx = null; renderFormsSide(); }
-  if (t === 'share'){ renderPaper(); renderVideoUI(); $('shareOut').hidden = true; }
+  if (t === 'share'){ renderPaper(); renderVideoUI(); renderWeb(); $('shareOut').hidden = true; }
   if (t === 'rehearse') renderFollow();
   needDraw = true; lastBeat = null; lastPhrase = null;
 }
@@ -1797,6 +1816,39 @@ $('makeShare').addEventListener('click', async () => {
   $('shareMsg').textContent = `Saved ${res.path} (${mb < 1 ? Math.max(1, Math.round(res.size/1024))+' KB' : mb.toFixed(1)+' MB'}): ${cur.sections.length} sections, ${Object.values(cur.notes).filter(v=>v&&v.trim()).length} notes, ${cur.formations.length} formations${media.audio || media.video ? ', with media' : ''}. ${cur.audio && cur.audio.demo ? 'The demo track is built into every copy of the app.' : (kind === 'light' ? 'The other person adds their own copy of the song.' : '')}`;
 });
 $('revealShare').addEventListener('click', () => { if (lastSharePath) window.workbook.reveal(lastSharePath); });
+
+/* ---------- put it on your website (WordPress) ---------- */
+let wpLink = '';
+async function renderWeb(){
+  if (!window.workbook.wpGet) { $('webPanel').hidden = true; return; }
+  const c = await window.workbook.wpGet(), signed = c.hasPass && c.site;
+  $('wpSignIn').hidden = !!signed; $('wpPub').hidden = !signed;
+  $('wpWho').textContent = signed ? `${c.user} · ${c.site.replace(/^https?:\/\//, '')}` : '';
+  if (!signed){ $('wpSite').value = c.site || ''; $('wpUser').value = c.user || ''; }
+  const w = cur && cur.web && cur.web.site === c.site ? cur.web : null;
+  $('wpGo').textContent = w ? 'Update my page' : 'Publish to my site';
+  $('wpDone').hidden = !w; if (w){ wpLink = w.link; $('wpDoneMsg').textContent = `On your site${w.status === 'draft' ? ' as a draft' : ''}.`; }
+}
+$('wpSaveBtn').addEventListener('click', async () => {
+  $('wpMsg').textContent = 'Checking…'; $('wpSaveBtn').disabled = true;
+  const r = await window.workbook.wpSave({site:$('wpSite').value, user:$('wpUser').value, pass:$('wpPass').value});
+  $('wpSaveBtn').disabled = false; $('wpPass').value = '';
+  if (!r.ok){ $('wpMsg').textContent = r.error; return; }
+  $('wpMsg').textContent = ''; toast(`Signed in as ${r.name}.${r.canPublish ? '' : " This user can't publish pages; drafts may fail."}`); renderWeb();
+});
+$('wpOut').addEventListener('click', async () => { await window.workbook.wpForget(); renderWeb(); });
+$('wpView').addEventListener('click', () => { if (wpLink) window.workbook.wpOpen(wpLink); });
+$('wpGo').addEventListener('click', async () => {
+  const media = {};
+  if (document.querySelector('input[name="wpKind"]:checked').value === 'full' && cur.audio && !cur.audio.demo){ const a = await getMedia(cur.id+':audio'); if (a) media.audio = {name:cur.audio.name, data:await a.arrayBuffer()}; }
+  const c = await window.workbook.wpGet(), w = cur.web && cur.web.site === c.site ? cur.web : {};
+  $('wpGo').disabled = true; $('wpPubMsg').textContent = 'Uploading…';
+  const r = await window.workbook.wpPublish({title:cur.title, data:shareObject(), media, pageId:w.pageId || 0, mediaId:w.mediaId || 0, status:$('wpStatus').value});
+  $('wpGo').disabled = false; $('wpPubMsg').textContent = '';
+  if (!r.ok){ $('wpPubMsg').textContent = r.error; return; }
+  cur.web = {site:r.site, pageId:r.pageId, mediaId:r.mediaId, link:r.link, status:r.status}; await putProject(cur);
+  toast(r.status === 'draft' ? 'Saved on your site as a draft.' : 'Published on your site.'); renderWeb();
+});
 function preparePrint(){ renderPaper(); const root = $('printRoot'); root.innerHTML = ''; root.appendChild($('paper').cloneNode(true)); root.firstChild.removeAttribute('id'); }
 $('printBtn').addEventListener('click', async () => { preparePrint(); const r = await window.workbook.print(); $('printMsg').textContent = r && r.ok ? 'Sent to the printer.' : ''; });
 $('pdfBtn').addEventListener('click', async () => { preparePrint(); const r = await window.workbook.savePdf(cur.title); if (r && r.ok){ $('printMsg').textContent = `Saved ${r.path}`; } else if (r && r.error) toast(`Couldn't save the PDF: ${r.error}`); });
@@ -2476,7 +2528,7 @@ function renderAll(){
   if (!cur) return; sortSections(); updateTempoUI(); buildDots(); renderRepeat(); updateLoopUI(); updateVideoUI(); renderFollow();
   if (UI.tab === 'counts'){ renderGrid(); renderSheet(); }
   if (UI.tab === 'forms') renderFormsSide();
-  if (UI.tab === 'share') renderPaper();
+  if (UI.tab === 'share'){ renderPaper(); renderWeb(); }
   $('tDur').textContent = fmt(dur());
   lastBeat = null; lastPhrase = null; lastIdx = null; needDraw = true;
 }

@@ -1,6 +1,6 @@
 // Choreographers Workbook: Electron main process.
 // Owns the window, the menu, file dialogs, printing and the .dance share-file format.
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, net } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, net, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const AdmZip = require('adm-zip');
@@ -141,16 +141,85 @@ ipcMain.handle('share:save', async (_e, { title, data, media }) => {
   });
   if (res.canceled || !res.filePath) return { ok: false, canceled: true };
   try {
-    const zip = new AdmZip();
-    zip.addFile('project.json', Buffer.from(JSON.stringify({ ...data, format: FORMAT }, null, 1), 'utf8'));
-    for (const kind of ['audio', 'video']) {
-      const m = media && media[kind];
-      if (m && m.data) zip.addFile(`media/${kind}.${extOf(m.name, kind === 'audio' ? 'mp3' : 'mp4')}`, Buffer.from(m.data));
-    }
-    zip.writeZip(res.filePath);
+    fs.writeFileSync(res.filePath, shareZip(data, media));
     return { ok: true, path: res.filePath, size: fs.statSync(res.filePath).size };
   } catch (err) { return { ok: false, error: friendly(err) }; }
 });
+function shareZip(data, media) {
+  const zip = new AdmZip();
+  zip.addFile('project.json', Buffer.from(JSON.stringify({ ...data, format: FORMAT }, null, 1), 'utf8'));
+  for (const kind of ['audio', 'video']) {
+    const m = media && media[kind];
+    if (m && m.data) zip.addFile(`media/${kind}.${extOf(m.name, kind === 'audio' ? 'mp3' : 'mp4')}`, Buffer.from(m.data));
+  }
+  return zip.toBuffer();
+}
+
+/* ---------- publish to your WordPress site ----------
+   Uploads the .dance file to the site's Media Library and puts it on a page with the Dance Player plugin's
+   [dance_player] shortcode, through WordPress's own REST API. Signing in uses an Application Password
+   (Users > Profile > Application Passwords), never the real password. It's kept on this computer, encrypted
+   by Windows or macOS (Electron safeStorage). */
+const wpFile = () => path.join(app.getPath('userData'), 'wordpress.json');
+function wpLoad() { try { return JSON.parse(fs.readFileSync(wpFile(), 'utf8')); } catch (_) { return null; } }
+function wpCreds() {
+  const c = wpLoad(); if (!c || !c.pass) return null;
+  try { return { ...c, pass: c.enc ? safeStorage.decryptString(Buffer.from(c.pass, 'base64')) : Buffer.from(c.pass, 'base64').toString('utf8') }; } catch (_) { return null; }
+}
+function wpSite(s) {
+  let u = String(s || '').trim(); if (!u) throw new Error('Type your website address.');
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  const url = new URL(u);
+  if (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error("Use your site's https:// address. WordPress only allows app passwords over https.");
+  return url.origin + url.pathname.replace(/\/+$/, '').replace(/\/wp-admin.*$/, '');
+}
+const wpUrl = (c, route) => c.qs ? `${c.site}/?rest_route=${encodeURIComponent(route).replace(/%2F/g, '/')}` : `${c.site}/wp-json${route}`;
+async function wpCall(c, method, route, body, headers) {
+  const res = await fetch(wpUrl(c, route), { method, body, headers: { Authorization: 'Basic ' + Buffer.from(`${c.user}:${c.pass}`).toString('base64'), Accept: 'application/json', ...(headers || {}) } });
+  const txt = await res.text(); let j = null; try { j = JSON.parse(txt); } catch (_) {}
+  if (!res.ok || j === null) {
+    const code = j && j.code, msg = j && j.message ? String(j.message).replace(/<[^>]+>/g, '') : '';
+    let e;
+    if (res.status === 401 || code === 'incorrect_password' || code === 'invalid_username') e = "WordPress didn't accept that username and application password.";
+    else if (/file type|sniff|not permitted/i.test(msg) || code === 'rest_upload_sniff_error') e = "Your site won't take .dance files yet. Install and turn on the Dance Player plugin (Plugins > Add New > Upload), then try again.";
+    else if (res.status === 403) e = `That WordPress user isn't allowed to do this${msg ? ': ' + msg : '.'} Use an Editor or Administrator.`;
+    else if (j === null) e = `That address didn't answer like a WordPress site (${res.status}).`;
+    else e = msg || `Your site answered ${res.status}.`;
+    const err = new Error(e); err.status = res.status; err.code = code; throw err;
+  }
+  return j;
+}
+async function wpWhoAmI(c) {
+  try { return { c, me: await wpCall(c, 'GET', '/wp/v2/users/me?context=edit') }; }
+  catch (err) { if (c.qs || (err.status !== 404 && err.status !== 200 && err.status)) throw err; const c2 = { ...c, qs: true }; return { c: c2, me: await wpCall(c2, 'GET', '/wp/v2/users/me?context=edit') }; }
+}
+ipcMain.handle('wp:get', () => { const c = wpLoad(); return c ? { site: c.site, user: c.user, hasPass: !!c.pass } : { site: '', user: '', hasPass: false }; });
+ipcMain.handle('wp:forget', () => { try { fs.unlinkSync(wpFile()); } catch (_) {} return { ok: true }; });
+ipcMain.handle('wp:save', async (_e, { site, user, pass }) => {
+  try {
+    const old = wpCreds(), c = { site: wpSite(site), user: String(user || '').trim(), pass: String(pass || '').replace(/\s+/g, '') || (old && old.pass) || '' };
+    if (!c.user || !c.pass) throw new Error('Type the username and the application password.');
+    const { c: ok, me } = await wpWhoAmI(c), caps = (me && me.capabilities) || {};
+    const enc = safeStorage.isEncryptionAvailable();
+    fs.writeFileSync(wpFile(), JSON.stringify({ site: ok.site, user: ok.user, qs: !!ok.qs, enc, pass: (enc ? safeStorage.encryptString(ok.pass) : Buffer.from(ok.pass, 'utf8')).toString('base64') }));
+    return { ok: true, name: me.name || ok.user, canPublish: !!(caps.upload_files && (caps.publish_pages || caps.edit_pages)) };
+  } catch (err) { return { ok: false, error: friendly(err) }; }
+});
+ipcMain.handle('wp:publish', async (_e, { title, data, media, pageId, mediaId, status }) => {
+  const c = wpCreds(); if (!c) return { ok: false, error: 'Sign in to your site first.' };
+  try {
+    const name = (safeName(title) || 'number').replace(/\s+/g, '-') + '.' + SHARE_EXT;
+    const up = await wpCall(c, 'POST', '/wp/v2/media', shareZip(data, media), { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${name}"` });
+    const content = `<!-- wp:shortcode -->\n[dance_player file="${up.id}" title="${String(title || '').replace(/["\]\[]/g, '')}"]\n<!-- /wp:shortcode -->`;
+    const body = JSON.stringify({ title, content, status: status === 'publish' ? 'publish' : 'draft' }), json = { 'Content-Type': 'application/json' };
+    let page = null;
+    if (pageId) { try { page = await wpCall(c, 'POST', `/wp/v2/pages/${+pageId}`, body, json); } catch (err) { if (err.status !== 404 && err.status !== 410) throw err; } }
+    if (!page) page = await wpCall(c, 'POST', '/wp/v2/pages', body, json);
+    if (mediaId && +mediaId !== up.id) { try { await wpCall(c, 'DELETE', `/wp/v2/media/${+mediaId}?force=true`); } catch (_) {} }
+    return { ok: true, pageId: page.id, mediaId: up.id, link: page.link, status: page.status, site: c.site };
+  } catch (err) { return { ok: false, error: friendly(err) }; }
+});
+ipcMain.handle('wp:open', (_e, link) => { if (/^https?:\/\//i.test(String(link))) shell.openExternal(link); });
 
 ipcMain.handle('share:open', async () => {
   const res = await dialog.showOpenDialog(win, {
