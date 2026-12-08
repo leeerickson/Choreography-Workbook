@@ -25,6 +25,15 @@ A desktop app for dance teachers, choreographers and dancers to build, rehearse,
 - **Share.** Save a `.dance` file (Ctrl+S) and send it like any attachment. The other teacher opens it with Ctrl+O, or by double-clicking it if they used the installer.
 - **Updates.** Like the Recital Show Player, the app checks this repository's Releases for a newer build for your computer (20 seconds after it starts, then every 6 hours; never while music plays). A banner offers Download and Install: Install saves your work, closes the app and runs the installer (on a Mac it opens the .dmg; a portable copy shows the new file). Help → Check for updates checks straight away, and the library has an on/off switch.
 - **Look.** The desktop app, the phone app and the WordPress player share the Streaming Idiot plugin look (`app/theme.css`), Lucide icons (`app/icons.js`, built by `build/make-icons.js`) and plugin-style controls such as the speed knob (`app/controls.js`); `npm run sync-core` copies them to `mobile/www/`.
+- **Undo and redo.** Ctrl+Z and Ctrl+Y (or the buttons by the stage) undo and redo changes to formations, dancers, counts and notes.
+- **Formation shapes.** Put everyone into a line, two lines, a V, an inverted V, a diamond, a circle, a wedge or staggered rows in one click; the app keeps everyone at least 2 ft apart. Each dancer takes the spot nearest where they were, so paths cross as little as possible, and "Fewest crossings" reassigns spots in any formation the same way.
+- **Mirror view.** Besides audience, dancer and 3D views, see the stage flipped the way dancers see it in a studio mirror.
+- **Ghost overlay.** Watch a filmed run side by side with the formation, or laid over the choreography video at a see-through level you choose, to check you're in the same place.
+- **Notes on filmed runs.** Pause a run, then draw and type on it ("arms higher here"). The note shows for 3 seconds at that moment on playback, and is drawn into saved videos.
+- **Spoken counts.** Hear "5, 6, 7, 8" and every count spoken instead of clicks, in a built-in English or Spanish voice, or record your own: say 1 to 8 once and the app cuts it into counts.
+- **Personal cue sheets.** Print one page per dancer (or one dancer) with each of their spots on a small stage, where they face, when they move and their prop jobs. On the phone, "My cue sheet" shows the same list and can share it as text.
+- **Publish to WordPress.** In Share & print, sign in to your WordPress site once (with an Application Password, stored encrypted on this PC) and publish a number as a page with the Dance Player on it. Publishing again updates the same page.
+- **Español.** Choose English or Español in the library. All the interface text, menus and spoken counts switch; your own titles, names and notes stay as you wrote them.
 - **Sync by file.** Every number keeps a permanent ID. When a `.dance` file of a number you already have comes back (from a phone or another teacher), opening it updates your copy instead of adding a second one. If it was changed in both places since they last matched, the app asks: replace yours, or keep both. This works without accounts or the internet, and doesn't depend on the devices' clocks agreeing.
 
 ## The `.dance` file
@@ -81,6 +90,9 @@ The GitHub workflow in `.github/workflows/windows-build.yml` builds the installe
 | `preload.js` | The small, fixed set of functions the page can call |
 | `app/index.html` | The whole interface: library, rehearse, counts and notes, formations, share and print |
 | `app/songcore.js` | Beat, count 1 and section finding, and matching numbers when files come back (sync by file). Shared with the phone app like `stagecore.js` |
+| `app/voice.js`, `app/voice-data.js` | Spoken counts. `voice-data.js` is made by `build/make-voice.sh` (espeak-ng) |
+| `app/marks.js` | Drawing and typing notes on filmed runs |
+| `app/i18n.js`, `app/i18n-es.js` | Languages: swaps interface text for Spanish as it appears. `node build/i18n-extract.js` lists strings to translate; in the app, `SI18N.missing()` lists any on screen that have no translation yet |
 | `app/stagecore.js` | Stage maths and drawing shared with the phone player: stage size, paths, timing, facing, 3D view. Edit it here, then run `npm run sync-core` to copy it to `mobile/www/` |
 | `app/fonts/` | Bundled fonts (SIL Open Font License), so the app works offline |
 | `build/` | Icon and the script that stamps the icon and version details into the `.exe` |
@@ -90,7 +102,6 @@ Projects are stored in the app's own folder (`%APPDATA%\Choreography Workbook`, 
 ## Not done yet
 
 - **Code signing.** The Windows build signs the app and both downloads automatically once you add a signing certificate as GitHub secrets: see [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md). Until then Windows SmartScreen shows "Windows protected your PC" the first time someone runs the app; they click "More info", then "Run anyway".
-- **Automatic updates.**
 
 ## Android player (`mobile/`)
 
@@ -108,6 +119,7 @@ Projects are stored in the app's own folder (`%APPDATA%\Choreography Workbook`, 
   - **New number from a song** in the list starts from music on the phone: the beat, count 1 and sections are found for you.
   - **Send** saves a `.dance` file (with or without the music and video) through the share sheet. Files that come back update the number in place (sync by file, as on the desktop).
   - On tablets (880 px and wider) the player uses two columns.
+- **New in 0.7:** mirror view, formation shapes and "Fewest crossings" in the editor, the ghost overlay for filmed runs, notes drawn on runs, spoken counts (English, Spanish or your own voice), "My cue sheet" for each dancer, and Español (in the list of numbers)
 - **Updates (Android):** the app checks this repository's releases for a newer APK 15 seconds after it starts and every 6 hours, and offers it in a banner; Download opens it, and opening the downloaded file installs it over the old one, keeping your numbers. "Check for new versions" in the list turns it off. (The iPhone app will get its updates from Apple once it's on TestFlight or the App Store.)
 - **Updates (WordPress):** new versions of the Dance Player plugin appear under Dashboard → Updates and Plugins with "Update now", and WordPress's auto-updates work, straight from this repository's releases.
 - speeds down to 25% for slow motion

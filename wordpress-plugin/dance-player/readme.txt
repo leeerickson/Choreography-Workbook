@@ -4,7 +4,7 @@ Tags: dance, choreography, formations, music, rehearsal
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,11 @@ Options: `open="no"` hides the "Open a .dance file" button, `width="480"` sets t
 To include the music, save the share file in Choreographers Workbook with "Everything, including music and video". Only post music and video you have the right to share.
 
 == Changelog ==
+
+= 0.7.0 =
+* Spanish: the player switches to Spanish for visitors whose browser is set to Spanish.
+* Mirror view: see the stage the way dancers see it in a studio mirror.
+* The desktop Choreographers Workbook can now publish a number straight to a page on your site.
 
 = 0.6.0 =
 * Updates: new versions show up in WordPress under Dashboard > Updates and Plugins, with "Update now" and auto-updates.
