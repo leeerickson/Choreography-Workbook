@@ -53,6 +53,14 @@
       else if (st >= 0 && ++quiet > 12) { segs.push([st, i - quiet]); st = -1; quiet = 0; }   // 120 ms of quiet ends a word
     }
     if (st >= 0) segs.push([st, F - 1]);
+    // Some words have a short silent moment inside them ("six", "eight"). With too many pieces, join the ones with
+    // the shortest gap between them (only gaps under 250 ms, so separate words never join) until there are n.
+    while (segs.length > n) {
+      let k = -1, best = 25;
+      for (let i = 1; i < segs.length; i++) { const g = segs[i][0] - segs[i - 1][1]; if (g < best) { best = g; k = i; } }
+      if (k < 0) break;
+      segs.splice(k - 1, 2, [segs[k - 1][0], segs[k][1]]);
+    }
     const words = segs.filter(([a, b]) => b - a >= 6);   // at least 60 ms
     if (words.length !== n) return null;
     return words.map(([a, b]) => {
