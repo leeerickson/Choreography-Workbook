@@ -156,6 +156,7 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
     await page.fill('.mk-text', 'Turn out more'); await page.click('.mk-bar [data-a="save"]'); await page.waitForTimeout(300);
     ok((await page.textContent('#takes')).includes('Turn out more') && !(await page.$eval('#markLayer', c => c.hidden)), 'a note drawn on the run is saved and shows on the picture');
     if (shots) await page.screenshot({ path: path.join(shots, `run-note-${ENGINE}.png`) });
+    ok(await page.isVisible('#drawBtn'), 'a Draw button sits on the picture while watching your run');
     await page.click('.take [data-w]');
     // Save the run as a video with the counts on it, in slow motion
     await page.click('.take [data-x]'); await page.waitForTimeout(200);

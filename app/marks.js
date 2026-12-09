@@ -42,7 +42,7 @@
   // A drawing layer over the paused video, with a small toolbar. opts: {onSave(mark), onCancel(), t, label}
   function editor(host, video, mirrored, o) {
     const wrap = document.createElement('div'); wrap.className = 'mk-editor';
-    wrap.innerHTML = `<canvas class="mk-canvas" aria-label="Draw on your run"></canvas>
+    wrap.innerHTML = `<canvas class="mk-canvas" aria-label="Draw on the video"></canvas>
       <div class="mk-bar"><span class="mk-when">${o.label || ''}</span>
         <span class="mk-colors">${COLORS.map((c, i) => `<button type="button" class="mk-col" data-c="${c}" style="background:${c}" aria-label="Colour ${i + 1}" aria-pressed="${i === 0}"></button>`).join('')}</span>
         <button type="button" class="btn small" data-a="undo" data-icon="undo-2">Undo line</button>

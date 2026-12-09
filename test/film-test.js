@@ -73,6 +73,29 @@ const path = require('path'), fs = require('fs'), os = require('os');
   if (process.env.SHOTS) await win.screenshot({path: process.env.SHOTS + '/note-shown.png'});
   await win.evaluate(t => { wbAud.currentTime = t + 5; }, t0); await win.waitForTimeout(300);
   ok(await win.$eval('#markLayer', c => c.hidden), 'and goes away a few seconds later');
+  // the Draw button on the picture: draws on the run while you watch one ...
+  await win.evaluate(t => { wbAud.currentTime = t; }, t0); await win.waitForTimeout(200);
+  ok(await win.isVisible('#drawBtn'), 'a Draw button sits on the picture while watching a run');
+  await win.click('#drawBtn'); await win.waitForSelector('.mk-editor'); await win.click('.mk-bar [data-a="cancel"]');
+  // ... and on the choreography video otherwise (here the run stands in for the teacher's video)
+  const vsrc = await win.evaluate(async () => URL.createObjectURL(await (await fetch(document.getElementById('takeVid').src)).blob()));
+  await win.click('.take [data-w]');
+  await win.evaluate(([s, off]) => { wbCur.video = {name:'teacher.webm', offset:off}; const v = document.getElementById('vid'); v.src = s; const h = document.getElementById('vidHideBtn'); h.disabled = false; h.click(); h.click(); }, [vsrc, t0 - 1]);   // hide and show again: lays out the stage
+  await win.evaluate(t => { wbAud.currentTime = t; }, t0); await win.waitForTimeout(400);
+  ok(await win.isVisible('#drawBtn'), 'with the choreography video showing, the Draw button is on the picture');
+  await win.click('#drawBtn'); await win.waitForSelector('.mk-editor');
+  const bv = await win.$eval('.mk-canvas', c => { const r = c.getBoundingClientRect(); return {x:r.left, y:r.top, w:r.width, h:r.height}; });
+  await win.mouse.move(bv.x + bv.w*0.3, bv.y + bv.h*0.5); await win.mouse.down(); await win.mouse.move(bv.x + bv.w*0.7, bv.y + bv.h*0.5, {steps:8}); await win.mouse.up();
+  await win.fill('.mk-text', 'Watch the spacing'); await win.click('.mk-bar [data-a="save"]'); await win.waitForTimeout(300);
+  const vm = await win.evaluate(() => wbCur.video.marks);
+  ok(vm && vm.length === 1 && vm[0].text === 'Watch the spacing' && vm[0].strokes.length === 1, 'a note (drawing and text) can be saved on the choreography video');
+  ok((await win.textContent('#vidNotes')).includes('Watch the spacing'), 'the note is listed under Video');
+  await win.evaluate(t => { wbAud.currentTime = t + 0.5; }, t0); await win.waitForTimeout(300);
+  ok(!(await win.$eval('#markLayer', c => c.hidden)), 'the note shows on the choreography video at that moment');
+  if (process.env.SHOTS) await win.screenshot({path: process.env.SHOTS + '/video-note-shown.png'});
+  await win.evaluate(t => { wbAud.currentTime = t + 5; }, t0); await win.waitForTimeout(300);
+  ok(await win.$eval('#markLayer', c => c.hidden), 'and goes away a few seconds later');
+  await win.evaluate(() => { wbCur.video = null; const v = document.getElementById('vid'); v.removeAttribute('src'); v.hidden = true; const h = document.getElementById('vidHideBtn'); h.click(); h.click(); });
   await win.click('.take [data-w]');
   // personal cue sheet in the printout
   await win.click('[data-tab="share"]'); await win.waitForTimeout(300);
