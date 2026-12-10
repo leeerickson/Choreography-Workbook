@@ -446,6 +446,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 <script src="voice.js"></script>
 <script src="marks.js"></script>
 <script src="moves.js"></script>
+<script src="motion.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -657,6 +658,13 @@ function initials(d){ const f = (d.name.trim()[0]||'?').toUpperCase(); return cu
 
 const svg = $('stageSvg'), sg = svg.querySelector('.st-static'), dg = svg.querySelector('.st-dyn');
 const cv3 = $('stage3d'); let yaw = 0, pitch = 24;
+/* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
+function motionFigure(t){
+  if (!window.SMotion || !cur || !(beatLen() > 0)) return null;
+  const bf = (t - cur.offset) / beatLen(), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
+  const pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); if (!pose) return null;
+  const fig = SMotion.figure(pose); return () => fig;
+}
 const geo = () => SC.geom(stg(), UI.view === '3d' ? 'aud' : UI.view);
 function renderStatic(){
   const is3 = UI.view === '3d'; svg.style.display = is3 ? 'none' : ''; cv3.style.display = is3 ? 'block' : 'none';
@@ -669,7 +677,7 @@ function renderDyn(S){
   if (UI.view === '3d'){
     const r = cv3.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, W = Math.max(2, Math.round(r.width*dpr)), H = Math.max(2, Math.round(r.height*dpr));
     if (cv3.width !== W || cv3.height !== H){ cv3.width = W; cv3.height = H; }
-    SC.render3D(cv3.getContext('2d'), {x:0, y:0, w:W, h:H}, cur, S, propsAt(S), {yaw, pitch, highlight: sel && sel !== 'crew' ? sel : null, dpr}); return;
+    SC.render3D(cv3.getContext('2d'), {x:0, y:0, w:W, h:H}, cur, S, propsAt(S), {yaw, pitch, highlight: sel && sel !== 'crew' ? sel : null, dpr, figure: motionFigure(aud.currentTime || 0)}); return;
   }
   const g = geo(), k = g.k, F = cur.formations, facing = SC.usesFacing(cur), ed = editable(S); let h = '<g pointer-events="none">', handle = '';
   const path = (i, id, r) => trimEnd(SC.pathPoints(cur, i, id, 24).map(q => g.toS(q[0], q[1])), r);

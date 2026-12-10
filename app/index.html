@@ -704,6 +704,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 <script src="voice.js"></script>
 <script src="marks.js"></script>
 <script src="moves.js"></script>
+<script src="motion.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -942,6 +943,13 @@ function trimEnd(pts, r){
   return o;
 }
 const ptsD = pts => pts.length ? 'M' + pts.map(q => q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L') : '';
+/* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
+function motionFigure(t){
+  if (!window.SMotion || !cur || !(beatLen() > 0)) return null;
+  const bf = (t - cur.offset) / beatLen(), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
+  const pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); if (!pose) return null;
+  const fig = SMotion.figure(pose); return () => fig;
+}
 function makeStage(svg, interactive){
   const wrap = svg.parentElement, cv = wrap.querySelector('canvas.stage3d');
   const st = {svg, view:'aud', interactive, sg:svg.querySelector('.st-static'), dg:svg.querySelector('.st-dyn'), cv, yaw:0, pitch:24};
@@ -952,7 +960,7 @@ function makeStage(svg, interactive){
   st.draw3D = (S, sel) => {
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, W = Math.max(2, Math.round(r.width*dpr)), H = Math.max(2, Math.round(r.height*dpr));
     if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
-    SC.render3D(cv.getContext('2d'), {x:0, y:0, w:W, h:H}, cur, S, propsAt(S), {yaw:st.yaw, pitch:st.pitch, highlight: sel && sel !== 'crew' ? sel : null, dpr});
+    SC.render3D(cv.getContext('2d'), {x:0, y:0, w:W, h:H}, cur, S, propsAt(S), {yaw:st.yaw, pitch:st.pitch, highlight: sel && sel !== 'crew' ? sel : null, dpr, figure: motionFigure(aud.currentTime || 0)});
   };
   st.renderDyn = (S, sel, hl, warnNow, editable) => {
     if (st.view === '3d'){ st.draw3D(S, sel); return; }
@@ -1984,7 +1992,7 @@ function vStage(c, L, songT, o){
   const b = beatAt(songT), S = cur.formations.length ? stateAt(b) : null, sel = o.highlight;
   if (o.view === '3d'){
     c.save(); vRound(c, B.x, B.y, B.w, B.h, 22); c.clip();
-    if (S) SC.render3D(c, {x:B.x, y:B.y, w:B.w, h:B.h}, cur, S, propsAt(S), {yaw:0, pitch:24, highlight:sel || null, dpr:k*1.2, colors:{bg1:'#0E1120', bg2:VC.panel}});
+    if (S) SC.render3D(c, {x:B.x, y:B.y, w:B.w, h:B.h}, cur, S, propsAt(S), {yaw:0, pitch:24, highlight:sel || null, dpr:k*1.2, colors:{bg1:'#0E1120', bg2:VC.panel}, figure: motionFigure(songT)});
     c.restore();
   } else {
     const [ax, ay] = toS(-ST.w/2, ST.d), [bx, by] = toS(ST.w/2, 0), fx = Math.min(ax, bx), fy = Math.min(ay, by), fw = Math.abs(bx - ax), fh = Math.abs(by - ay);
