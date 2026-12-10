@@ -76,8 +76,9 @@ function makeSong(file){   // 30 seconds of clicks at 120 BPM
     await page.click("#eQuick [data-q=\"dancer\"]");
     await page.selectOption('#dPartner', ids[3]); await page.waitForTimeout(150); await page.click('#eClose');
     ok(await page.evaluate(([a, b]) => StageCore.partnerOf(wbCur, a) === b, [ids[2], ids[3]]), 'a partner can be chosen on the phone');
+    await page.waitForTimeout(300);   // let the sheet finish closing before dragging
     const Q0 = await pos(); await drag(ids[2], 0, -40 * kx); const Q1 = await pos();
-    ok(Q1[ids[2]][1] !== Q0[ids[2]][1] && Q1[ids[3]][1] - Q0[ids[3]][1] === Q1[ids[2]][1] - Q0[ids[2]][1], 'dragging one partner brings the other');
+    ok(Q1[ids[2]][1] !== Q0[ids[2]][1] && Q1[ids[3]][1] - Q0[ids[3]][1] === Q1[ids[2]][1] - Q0[ids[2]][1], `dragging one partner brings the other (${JSON.stringify([Q0[ids[2]], Q1[ids[2]], Q0[ids[3]], Q1[ids[3]]])})`);
 
     // skip and put back
     await page.click('#editBar [data-sheet="formation"]'); await page.click('#fSkip'); await page.waitForTimeout(200);

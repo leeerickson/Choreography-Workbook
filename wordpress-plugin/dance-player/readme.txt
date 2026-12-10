@@ -4,7 +4,7 @@ Tags: dance, choreography, formations, music, rehearsal
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.9.0
+Stable tag: 0.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,9 @@ Options: `open="no"` hides the "Open a .dance file" button, `width="480"` sets t
 To include the music, save the share file in Choreographers Workbook with "Everything, including music and video". Only post music and video you have the right to share.
 
 == Changelog ==
+
+= 0.10.0 =
+* The 3D view acts out the moves named in the 8-count notes: "Pirouette 5-6" makes the dancers turn on 5 and 6.
 
 = 0.9.0 =
 * Matches the apps, which can now add common dance moves (turns, jumps, ballet, jazz, hip-hop, tap, arms, facings, counts) to notes in a tap.

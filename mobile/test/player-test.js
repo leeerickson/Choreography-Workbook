@@ -121,6 +121,16 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
   ok(await page.isVisible('#stage3d') && !(await page.isVisible('#stageSvg')), '3D view replaces the flat stage');
   const painted = await page.$eval('#stage3d', c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i+1] + d[i+2] > 60) n++; return n; });
   ok(painted > 50, '3D view draws the stage and dancers');
+  {
+    // dancers act out the moves named in the notes ("single pirouette R from 4th on 5-6")
+    const m = await page.evaluate(() => {
+      const plan = SMotion.plan('Step touch 1-2, Pirouette 3-4, Sauté 5, Fan kick 6, Arms up 7-8').map(x => x.name + '@' + x.start + '+' + x.len).join(' ');
+      const p = SMotion.at({ 1: 'Pirouette 1-2' }, 1, 1.5, 8), none = SMotion.at({ 1: 'Smile and breathe' }, 1, 1, 8);
+      return { plan, spin: p && p.spin, none, es: SMotion.plan('Giro 1-2').length };
+    });
+    ok(m.plan === 'Step touch@0+2 Pirouette@2+2 Sauté@4+1 Fan kick@5+1 Arms up@6+2', `moves and counts are read from a note (${m.plan})`);
+    ok(m.spin < -100 && m.none === null && m.es === 1, `a pirouette turns the dancer, notes with no moves leave the figure alone (${m.spin})`);
+  }
   ok(top0 === await page.$eval('#floorBox', e => Math.round(e.getBoundingClientRect().height)) && await page.isVisible('#playBtn'), 'switching to 3D does not move the controls');
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
   if (shots) await page.screenshot({ path: path.join(shots, `player-3d-${ENGINE}.png`) });

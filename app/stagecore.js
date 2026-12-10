@@ -365,7 +365,8 @@
   }
 
   /* ---------- 3D audience view (canvas 2D, no libraries) ----------
-     o: {yaw, pitch (degrees), highlight, names, dpr, colors:{bg1,bg2,ink,muted}} */
+     o: {yaw, pitch (degrees), highlight, names, dpr, colors:{bg1,bg2,ink,muted},
+         figure: d => a drawing function or null (dancers acting out moves, motion.js)} */
   const PROP_H = { chair: 1.5, stool: 2.2, box: 1.5, bench: 1.5, table: 2.5, ladder: 5, hoop: 0.25, other: 2 };
   const imgCache = new Map();
   function imageFor(src) {
@@ -490,6 +491,12 @@
         const tip = pr(q[0] + v[0] * 1.6, 0.02, q[1] + v[1] * 1.6), l = pr(q[0] + v[0] * 0.9 - v[1] * 0.35, 0.02, q[1] + v[1] * 0.9 + v[0] * 0.35), r2 = pr(q[0] + v[0] * 0.9 + v[1] * 0.35, 0.02, q[1] + v[1] * 0.9 - v[0] * 0.35);
         poly([tip, l, r2], 'rgba(255,255,255,.85)');
       }
+      const fig = o.figure && o.figure(d);
+      if (fig) {   // a jointed figure acting out a move (motion.js)
+        const hd = fig(c, { d, q, deg, pr, px, cam }); c.globalAlpha = dim ? 0.3 : 1;
+        if (o.names !== false) nameTag(hd[0], hd[1] - hd[2]);
+        c.globalAlpha = 1; return;
+      }
       const x = a[0], y = a[1], legTop = y - Hh * 0.47, sh = y - Hh * 0.8, headR = Hh * 0.085, headY = y - Hh * 0.9;
       c.fillStyle = shade(d.color, -0.35);
       c.beginPath(); c.roundRect ? c.roundRect(x - bw * 0.42, legTop, bw * 0.36, Hh * 0.47, bw * 0.15) : c.rect(x - bw * 0.42, legTop, bw * 0.36, Hh * 0.47); c.fill();
@@ -501,12 +508,13 @@
       // hair on the side facing away from the audience seat, a nose dot on the side they face
       if (toward < 0.6) { c.fillStyle = shade(d.color, -0.55); c.beginPath(); c.arc(x - side * headR * 0.35, headY - headR * 0.1, headR * (0.75 + 0.3 * Math.max(0, -toward)), 0, Math.PI * 2); c.fill(); }
       if (toward > -0.3) { c.fillStyle = shade(d.color, -0.5); c.beginPath(); c.arc(x + side * headR * 0.7, headY + headR * 0.05, Math.max(1, headR * 0.16), 0, Math.PI * 2); c.fill(); }
-      if (o.names !== false) {
+      if (o.names !== false) nameTag(x, headY - headR);
+      c.globalAlpha = 1;
+      function nameTag(x, top) {
         const t = d.name, fz = clamp(px * 0.62, 9 * dpr, 14 * dpr); c.font = `600 ${fz}px Inter, sans-serif`; c.textAlign = 'center';
-        const tw = c.measureText(t).width, ty = headY - headR - fz * 0.55;
+        const tw = c.measureText(t).width, ty = top - fz * 0.55;
         c.fillStyle = 'rgba(8,10,20,.62)'; c.fillRect(x - tw / 2 - 3 * dpr, ty - fz * 0.95, tw + 6 * dpr, fz * 1.25); c.fillStyle = '#FFFFFF'; c.fillText(t, x, ty);
       }
-      c.globalAlpha = 1;
     }
   }
 
