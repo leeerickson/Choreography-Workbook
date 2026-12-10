@@ -77,6 +77,7 @@ select{min-height:40px; padding:6px 10px; border:1px solid var(--line); border-r
 .stage.split #takeVid{inset:0 0 0 50%; width:50%; object-fit:cover}
 .mk-layer{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3}
 .vid-notes{margin-top:10px}
+#movesBtn{margin-top:8px}
 .drawfab{position:absolute; right:12px; bottom:12px; z-index:3; box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .mk-editor{position:absolute; inset:0; z-index:6}
 .mk-canvas{position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair}
@@ -313,6 +314,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
     <span class="label" id="noteLabel">Note</span>
     <div class="note-now" id="noteNow"></div>
     <textarea class="note-now note-edit" id="noteEdit" hidden aria-label="Note for this 8-count" placeholder="Steps, counts, arms, facings…"></textarea>
+    <button class="btn small" id="movesBtn" data-icon="footprints" type="button" hidden>Dance moves</button>
     <div class="note-next" id="noteNext"></div>
   </div>
 
@@ -445,6 +447,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 <script src="voice-data.js"></script>
 <script src="voice.js"></script>
 <script src="marks.js"></script>
+<script src="moves.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1241,7 +1244,7 @@ function afterChange(keepSheet){
 function setEditing(on){
   UI.editing = on; document.body.classList.toggle('editing', on);
   $('editBtn').setAttribute('aria-pressed', String(on)); $('editBtn').textContent = on ? 'Done' : 'Edit';
-  $('editBar').hidden = !on; $('eTools').hidden = !on; $('noteEdit').hidden = !on; $('noteNow').hidden = on;
+  $('editBar').hidden = !on; $('eTools').hidden = !on; $('noteEdit').hidden = !on; $('movesBtn').hidden = !on; $('noteNow').hidden = on; if (!on) SMoves.close();
   if (on){ stopCompare(); if (UI.rec) stopRec(); UI.view = UI.view === '3d' ? 'aud' : UI.view; document.querySelectorAll('.view-toggle button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === UI.view))); renderStatic(); }
   else { UI.sel = null; UI.selProp = null; UI.multi = []; UI.picking = false; setZoom(1); flushSave(); $('eSheet').hidden = true; }
   $('formCard').hidden = !cur.formations.length && !on;
@@ -1261,6 +1264,8 @@ function syncNoteEdit(pos){
   if (UI.editing) $('noteLabel').textContent = noteP ? `Note · ${phraseLabel(noteP)} · tap to write` : 'Before count 1';
 }
 let noteSnapped = false;
+SMoves.track($('noteEdit')); $('movesBtn').addEventListener('pointerdown', e => e.preventDefault());
+$('movesBtn').addEventListener('click', () => SMoves.open($('noteEdit'), {title:'Dance moves'}));
 $('noteEdit').addEventListener('focus', () => { noteSnapped = false; if (noteP) $('noteLabel').textContent = `Writing the note for ${phraseLabel(noteP)}`; });
 $('noteEdit').addEventListener('input', e => { if (!noteP) return; if (!noteSnapped){ snap(); noteSnapped = true; } const v = e.target.value; if (v.trim()) cur.notes[noteP] = v; else delete cur.notes[noteP]; saveCur(); });
 $('noteEdit').addEventListener('blur', () => { lastPhrase = null; needDraw = true; });
@@ -1557,6 +1562,7 @@ const SHEETS = {
       on(r, '#fAdd', 'click', () => { addFormationHere(); renderSheet(); });
       const S = nowS(); if (S.moving || S.idx < 0) return; const F = cur.formations, f = F[S.idx], i = S.idx, len = i ? f.at - travelStart(i) : 0;
       on(r, '#fName', 'change', e => change(() => { f.name = e.target.value.trim() || 'Untitled'; }));
+      r.querySelector('#fNote').closest('.sfield').querySelector('.label').after(SMoves.button(() => r.querySelector('#fNote') || $('fNote')));
       on(r, '#fNote', 'change', e => change(() => { const v = e.target.value; if (v.trim()) f.note = v; else delete f.note; }));
       const reAt = () => { const x = cur.sections[+r.querySelector('#fSec').value], ph = Math.max(1, parseInt(r.querySelector('#fPh').value, 10) || 1), ct = Math.max(1, Math.min(cur.phrase, parseInt(r.querySelector('#fCt').value, 10) || 1)), at = (x.start - 1 + ph - 1)*cur.phrase + (ct - 1);
         if (F.some(o => o !== f && o.at === at)){ toast(`Another formation already lands on ${beatLabel(at)}.`); renderSheet(); return; }

@@ -49,6 +49,7 @@
         <input type="text" class="mk-text" maxlength="120" placeholder="Type a note (optional), e.g. Arms higher on 5">
         <button type="button" class="btn small primary" data-a="save" data-icon="check">Save note</button><button type="button" class="btn small" data-a="cancel">Cancel</button></div>`;
     host.appendChild(wrap);
+    if (root.SMoves) wrap.querySelector('.mk-text').after(root.SMoves.button(wrap.querySelector('.mk-text'), 'Moves'));
     const cv = wrap.querySelector('canvas'), c = cv.getContext('2d'), strokes = []; let color = COLORS[0], cur = null;
     function size() { const r = host.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); paint(); }
     function rect() { const h = host.getBoundingClientRect(), p = picRect(video), d = window.devicePixelRatio || 1; return { x: (p.x - h.left) * d, y: (p.y - h.top) * d, w: p.w * d, h: p.h * d }; }
@@ -58,7 +59,7 @@
     cv.addEventListener('pointermove', e => { if (!cur) return; const q = uv(e), l = cur[cur.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.004) { cur.push(q); paint(); } });
     ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { cur = null; }));
     wrap.querySelectorAll('.mk-col').forEach(b => b.addEventListener('click', () => { color = b.dataset.c; wrap.querySelectorAll('.mk-col').forEach(x => x.setAttribute('aria-pressed', String(x === b))); paint(); }));
-    const close = () => { window.removeEventListener('resize', size); wrap.remove(); };
+    const close = () => { window.removeEventListener('resize', size); wrap.remove(); if (root.SMoves) root.SMoves.close(); };
     wrap.querySelector('[data-a="undo"]').addEventListener('click', () => { strokes.pop(); paint(); });
     wrap.querySelector('[data-a="cancel"]').addEventListener('click', () => { close(); o.onCancel && o.onCancel(); });
     wrap.querySelector('[data-a="save"]').addEventListener('click', () => {

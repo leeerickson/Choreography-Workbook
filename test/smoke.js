@@ -93,6 +93,13 @@ const AdmZip = require('adm-zip');
   const sug = (await win.textContent('#secSuggest')).replace(/\s+/g, ' ');
   ok(['Intro from 8-count 1', 'Verse from 8-count 3', 'Chorus from 8-count 7', 'Bridge from 8-count 11', 'Final chorus from 8-count 13'].every(t => sug.includes(t)), `sections suggested from the demo music match its real sections (${sug.slice(0, 160)})`);
   await win.click('#sugNo');
+  // dance moves: tap moves to add them to the note you were writing in
+  const nb = await win.$eval('#sheet textarea', t => t.id);
+  await win.fill('#' + nb, 'Walk in'); await win.click('#' + nb); await win.click('#movesBtn'); await win.waitForSelector('.mv-sheet');
+  await win.click('.mv-cats [data-cat="2"]'); await win.click('.mv-list [data-m="Pirouette"]'); await win.click('.mv-cats [data-cat="0"]'); await win.click('.mv-list [data-m="5-6"]');
+  const nv = await win.$eval('#' + nb, t => t.value);
+  ok(nv === 'Walk in, Pirouette, 5-6' && await win.evaluate(id => wbCur.notes[+id.slice(4)], nb) === nv, `Dance moves adds moves to the note and saves it ("${nv}")`);
+  await win.click('.mv-head [data-mv="done"]'); ok(!(await win.$('.mv-sheet')), 'Done closes the moves list');
   // curve a path, turn a dancer, stagger the move
   // make sure nothing is playing (the stage redraws while the music moves, which slower machines can catch mid-click)
   await win.evaluate(() => { if (!wbAud.paused) document.getElementById('playBtn').click(); wbAud.pause(); });
