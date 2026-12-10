@@ -209,6 +209,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .fchip .n{font-weight:600; font-size:13px} .fchip .w{font-family:var(--f-mono); font-size:11.5px; color:var(--muted)}
 .fchip.current{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
 .fchip.next{border-style:dashed; border-color:var(--accent)}
+.fchip.skipped{opacity:.6; border-style:dashed} .fchip.skipped .n{text-decoration:line-through}
 .field{display:grid; gap:4px}
 .fgrid{display:grid; gap:12px}
 .moving-note{padding:10px 12px; border-radius:8px; background:var(--surface-2); font-size:13px}
@@ -544,7 +545,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     <div class="col">
       <div class="panel">
         <div class="panel-head"><h2 id="fTitle">Formation</h2>
-          <div class="inline"><label class="inline muted"><input type="checkbox" id="snapChk" checked> Snap 1 ft</label><label class="inline muted"><input type="checkbox" id="ghostChk" checked> Paths</label></div></div>
+          <div class="inline"><label class="inline muted" title="Dancers land on whole feet, half feet, or anywhere (with Off they still line up with each other)">Snap <select id="snapSel" aria-label="Snap spots to"><option value="1">1 ft</option><option value="0.5">½ ft</option><option value="0">Off</option></select></label><label class="inline muted"><input type="checkbox" id="ghostChk" checked> Paths</label><label class="inline muted" title="Show how far each dancer is from centre and from the front"><input type="checkbox" id="guideChk"> Guides</label><label class="inline muted" title="Partners move and turn as a pair"><input type="checkbox" id="pairChk" checked> Partners together</label><label class="inline muted" title="Stop dancers and props being moved by accident"><input type="checkbox" id="lockChk"> Lock stage</label></div></div>
         <div id="fPanel"></div>
       </div>
       <div class="panel">
@@ -833,13 +834,17 @@ function demoProject(){
 let lib = [], cur = null;
 Object.defineProperty(window, "wbCur", {get: () => cur}); Object.defineProperty(window, "wbAud", {get: () => aud});   // lets the tests read the open number and the music
 const UI = { tab:'rehearse', rate:1, countoff:true, clicks:false, loop:null, picking:false, pick:null, lastChip:null,
-  sel:null, hl:null, snap:true, ghosts:true, duration:0, hasAudio:false, follow:'', counting:false, vidHidden:false };
+  sel:null, hl:null, snap:1, ghosts:true, duration:0, hasAudio:false, follow:'', counting:false, vidHidden:false,
+  multi:[], guides:false, pairs:true, locked:false };
+// Formation tools remembered on this PC: snap (1, 0.5 or 0 ft), guides, partners together, lock.
+try { const t = JSON.parse(localStorage.getItem('formTools') || '{}'); if ([0, 0.5, 1].includes(t.snap)) UI.snap = t.snap; UI.guides = !!t.guides; UI.pairs = t.pairs !== false; UI.locked = !!t.locked; } catch(_){}
+const saveTools = () => { try { localStorage.setItem('formTools', JSON.stringify({snap:UI.snap, guides:UI.guides, pairs:UI.pairs, locked:UI.locked})); } catch(_){} };
 let saveTimer = null;
 function save(){ if (!cur) return; cur.updated = Date.now(); clearTimeout(saveTimer); const p = cur; saveTimer = setTimeout(() => putProject(p), 250); clearTimeout(hist.timer); hist.timer = setTimeout(histCommit, 400); }
 /* Undo and redo: every change to the number is remembered (changes made within a moment of each other, like typing,
    count as one). Ctrl+Z / Ctrl+Y, the Edit menu, or the buttons on the project bar. */
 const hist = {undo:[], redo:[], last:null, busy:false, timer:null};
-const histFields = p => JSON.stringify({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage || null});
+const histFields = p => JSON.stringify({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, skipped:p.skipped || [], props:p.props, stage:p.stage || null});
 function histUI(){ if (!$('undoBtn')) return; $('undoBtn').disabled = !hist.undo.length; $('redoBtn').disabled = !hist.redo.length; }
 function histReset(){ clearTimeout(hist.timer); hist.undo = []; hist.redo = []; hist.last = cur ? histFields(cur) : null; histUI(); }
 function histCommit(){
@@ -856,6 +861,7 @@ function histRestore(from, to, word){
   hist.last = snap; cur.updated = Date.now(); putProject(cur);
   if (UI.sel && !cur.dancers.some(d => d.id === UI.sel)) UI.sel = null;
   if (UI.selProp && !cur.props.some(p => p.id === UI.selProp)) UI.selProp = null;
+  UI.multi = UI.multi.filter(id => cur.dancers.some(d => d.id === id));
   $('pTitle').value = cur.title; $('pStyle').value = cur.style || 'Other';
   computeWarnings(); rStage.renderStatic(); fStage.renderStatic(); renderAll(); if (UI.tab === 'forms') renderFormsSide();
   hist.busy = false; histUI(); toast(word === 'Undo' ? 'Undone.' : 'Redone.');
@@ -886,6 +892,8 @@ const sortF = () => cur.formations.sort((a,b)=>a.at-b.at);
 const travelStart = i => SC.travelStart(cur, i);
 const moveWindow = (i, id) => SC.moveWindow(cur, i, id);
 const stateAt = b => SC.stateAt(cur, b);
+// Every formation, including the ones set aside with Skip (cur.skipped), for changes that must reach them all.
+const allF = () => cur.formations.concat(cur.skipped || []);
 
 /* ---------- props ----------
    cur.props = [{id, name, kind, w, d, round}]   (feet)
@@ -957,6 +965,7 @@ function makeStage(svg, interactive){
     if (st.view === '3d'){ st.draw3D(S, sel); return; }
     const F = cur.formations, D = cur.dancers, g = st.g(), k = g.k, facing = SC.usesFacing(cur), arrow = `marker-end="url(#arr-${svg.id})"`; let h = '<g pointer-events="none">', handle = '';
     const pathOf = (i, id, r) => trimEnd(SC.pathPoints(cur, i, id, 24).map(q => g.toS(q[0], q[1])), r);
+    if (st.interactive && !S.moving && S.idx >= 0 && (UI.guides || (drag && drag.hot))) h += SC.svgGuides(cur, g, S.pos, {rulers:UI.guides, hot:drag && drag.hot ? [drag.hot] : null, skip:drag && drag.group});
     if (st.interactive && UI.ghosts && !S.moving && S.idx > 0){
       const prev = F[S.idx-1], c = F[S.idx];
       D.forEach(d => { if (sel && d.id !== sel && !(hl||[]).includes(d.id)) return; const a = prev.pos[d.id], z = c.pos[d.id]; if (!a || !z) return;
@@ -991,12 +1000,16 @@ function makeStage(svg, interactive){
       if (mover) h += `<circle cx="${x - 14}" cy="${y + half + 6}" r="2.6" fill="${mover.color}"/><text x="${x - 9}" y="${y + half + 8}" font-family="Inter, sans-serif" font-size="6" fill="var(--floor-ink)" pointer-events="none">${esc(mover.name)} moves it</text>`;
       h += `</g>`;
     });
+    h += `<g pointer-events="none">${SC.svgPartners(cur, g, S.pos)}</g>`;
+    const multi = st.interactive ? UI.multi : [];
     D.forEach(d => { const p = S.pos[d.id]; if (!p) return; const [x,y] = g.toS(p[0],p[1]), dim = sel && d.id !== sel && !(hl||[]).includes(d.id), fd = (S.face && S.face[d.id]) || 0;
-      h += `<g data-id="${d.id}" style="cursor:${editable?'grab':'pointer'}" opacity="${dim?0.32:1}">`;
+      h += `<g data-id="${d.id}" style="cursor:${editable && !UI.locked ? 'grab' : 'pointer'}" opacity="${dim?0.32:1}">`;
+      if (multi.includes(d.id)) h += `<circle cx="${x}" cy="${y}" r="13.5" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="3 2"/>`;
       if (warnNow && warnNow.has(d.id)) h += `<circle cx="${x}" cy="${y}" r="14" fill="none" stroke="var(--warn)" stroke-width="1.6"/>`;
       if (d.id === sel) h += `<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="var(--floor-ink)" stroke-width="1.4"/>`;
       if (facing || (d.id === sel && st.interactive)) h += SC.svgFacing(g, x, y, fd, 10);
       h += `<circle cx="${x}" cy="${y}" r="10" fill="${d.color}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/><text x="${x}" y="${y+3.2}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="9" fill="#fff" pointer-events="none">${esc(initials(d))}</text><text x="${x}" y="${y+19}" text-anchor="middle" font-family="Inter, sans-serif" font-size="6.5" fill="var(--floor-ink)" opacity=".85" pointer-events="none">${esc(d.name)}</text></g>`; });
+    if (st.interactive && drag && drag.box && drag.p1){ const a = drag.p0, b = drag.p1; h += `<rect x="${Math.min(a.x, b.x)}" y="${Math.min(a.y, b.y)}" width="${Math.abs(b.x - a.x)}" height="${Math.abs(b.y - a.y)}" fill="var(--accent)" fill-opacity=".1" stroke="var(--accent)" stroke-dasharray="3 2" pointer-events="none"/>`; }
     st.dg.innerHTML = h;
   };
   wrap.querySelectorAll('.view-toggle button').forEach(b => b.addEventListener('click', () => {
@@ -1122,7 +1135,7 @@ const MIME = {mp3:'audio/mpeg', m4a:'audio/mp4', aac:'audio/aac', wav:'audio/wav
 // Fields of a project that come from a share file (everything but this PC's own bookkeeping).
 function fromShare(s, data){
   return {title:s.title || 'Shared project', style:s.style||'Other', bpm:+s.bpm||120, offset:+s.offset||0, phrase:+s.phrase||8,
-    sections:Array.isArray(s.sections)&&s.sections.length ? s.sections : [{name:'Intro',start:1}], notes:s.notes||{}, dancers:s.dancers||[], formations:s.formations||[], props:Array.isArray(s.props) ? s.props : [], propsSeeded:true, stage:s.stage && typeof s.stage === 'object' ? s.stage : undefined,
+    sections:Array.isArray(s.sections)&&s.sections.length ? s.sections : [{name:'Intro',start:1}], notes:s.notes||{}, dancers:s.dancers||[], formations:s.formations||[], skipped:Array.isArray(s.skipped) ? s.skipped : [], props:Array.isArray(s.props) ? s.props : [], propsSeeded:true, stage:s.stage && typeof s.stage === 'object' ? s.stage : undefined,
     audio:s.audio || null, peaks:s.peaks||null, imported:true, from:data.exported};
 }
 async function storeShareMedia(id, p, s, m){
@@ -1494,52 +1507,94 @@ function updateVideoUI(){
 let drag = null;
 function svgPoint(svg, e){ const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
 const editable = S => !S.moving && aud.paused && !UI.counting && S.idx >= 0;
+const snapTo = (v, s) => s ? Math.round(v / s) * s : Math.round(v * 10) / 10;   // s = 0: free, to 0.1 ft
 const fsvg = $('fStage');
+/* Several dancers at once: shift-click (or Ctrl-click) dancers, or drag a box around them on the floor. Dragging one
+   of them moves the whole group and keeps their spacing. UI.multi holds the group (2 or more); UI.sel one dancer. */
+function setMulti(ids){
+  ids = ids.filter(id => cur.dancers.some(d => d.id === id));
+  UI.multi = ids.length > 1 ? ids : []; UI.sel = ids.length === 1 ? ids[0] : null; UI.hl = null; UI.selProp = null;
+  renderDancers(); renderProps(true); renderFPanel(true); updateFHint(); needDraw = true;
+}
+function toggleMulti(id){ const m = new Set(UI.multi.length ? UI.multi : (UI.sel ? [UI.sel] : [])); if (m.has(id)) m.delete(id); else m.add(id); setMulti([...m]); }
+const lockedToast = () => toast('The stage is locked. Untick Lock stage to move dancers and props.');
 fsvg.addEventListener('pointerdown', e => {
-  const hd = e.target.closest('[data-handle]'), g = hd ? null : e.target.closest('[data-id]'), gp = (hd || g) ? null : e.target.closest('[data-prop]');
-  if (!hd && !g && !gp){ if (UI.sel || UI.selProp){ UI.sel = null; UI.hl = null; UI.selProp = null; renderDancers(); renderProps(true); renderFPanel(true); needDraw = true; } return; }
+  const hd = e.target.closest('[data-handle]'), g = hd ? null : e.target.closest('[data-id]'), gp = (hd || g) ? null : e.target.closest('[data-prop]'), add = e.shiftKey || e.ctrlKey || e.metaKey;
+  if (!hd && !g && !gp){   // the floor: a click clears the selection, a drag draws a box to pick several dancers
+    drag = {box:true, add, moved:false, x0:e.clientX, y0:e.clientY, p0:svgPoint(fsvg, e), S:stateAt(beatAt(aud.currentTime||0))}; fsvg.setPointerCapture(e.pointerId); e.preventDefault(); return;
+  }
+  if (g && add){ toggleMulti(g.dataset.id); e.preventDefault(); return; }
   drag = {handle:hd ? hd.dataset.handle : null, id:g ? g.dataset.id : null, prop:gp ? gp.dataset.prop : null, moved:false, S:stateAt(beatAt(aud.currentTime||0)), x0:e.clientX, y0:e.clientY}; fsvg.setPointerCapture(e.pointerId); e.preventDefault();
+  if (drag.id && UI.multi.length && !UI.multi.includes(drag.id)){ UI.multi = []; renderFPanel(true); }
+  if (drag.id){ let ids = UI.multi.length > 1 && UI.multi.includes(drag.id) ? UI.multi.slice() : [drag.id]; if (UI.pairs) ids = SC.withPartners(cur, ids); drag.group = ids; }
 });
 fsvg.addEventListener('dblclick', e => {
   const hd = e.target.closest('[data-handle]'); if (!hd) return; const S = stateAt(beatAt(aud.currentTime||0)); if (!editable(S)) return;
+  if (UI.locked){ lockedToast(); return; }
   straighten(cur.formations[S.idx], hd.dataset.handle);
 });
-function straighten(f, id){ if (f.paths){ delete f.paths[id]; if (!Object.keys(f.paths).length) delete f.paths; } computeWarnings(); save(); renderWarnings(); renderFPanel(true); needDraw = true; }
+// Straightening a path straightens the partner's too while partners move together.
+function straighten(f, id){ const q = UI.pairs && SC.partnerOf(cur, id); if (f.paths){ [id, q].forEach(x => { if (x) delete f.paths[x]; }); if (!Object.keys(f.paths).length) delete f.paths; } computeWarnings(); save(); renderWarnings(); renderFPanel(true); needDraw = true; }
+// Move one dancer in formation index i, keeping curved paths into and out of the spot the same shape.
+function moveOne(i, id, x, y){
+  const F = cur.formations, f = F[i], old = f.pos[id], nx = F[i+1];
+  if (old){ const dx = (x - old[0])/2, dy = (y - old[1])/2;
+    [f, nx].forEach(ff => { const c = ff && ff.paths && ff.paths[id]; if (c) ff.paths[id] = [Math.round((c[0]+dx)*10)/10, Math.round((c[1]+dy)*10)/10]; }); }
+  f.pos[id] = [x, y];
+}
 fsvg.addEventListener('pointermove', e => {
   if (!drag) return; if (!drag.moved && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) < 4) return;
+  if (drag.box){ drag.moved = true; drag.p1 = svgPoint(fsvg, e); needDraw = true; return; }
+  if (UI.locked){ if (!drag.warned){ drag.warned = true; lockedToast(); } return; }
   if (!editable(drag.S)){ if (!drag.warned){ drag.warned = true; toast(aud.paused ? 'Everything is travelling here. Jump to a formation to move dancers or props.' : 'Pause the music to move dancers or props.'); } return; }
   drag.moved = true; const p = svgPoint(fsvg, e), ST = stg(); let [x,y] = fStage.fromS(p.x, p.y);
   const F = cur.formations, f = F[drag.S.idx];
   if (drag.handle){   // bend the path: the handle is the curve's midpoint
     const prev = F[drag.S.idx-1], a = prev && prev.pos[drag.handle], z = f.pos[drag.handle]; if (!a || !z) return;
-    const c = SC.ctrlFromMid(a, z, [x, y]).map(v => Math.round(v*10)/10);
-    f.paths = f.paths || {}; if (Math.hypot(x - (a[0]+z[0])/2, y - (a[1]+z[1])/2) < 0.5) delete f.paths[drag.handle]; else f.paths[drag.handle] = c;
+    const bend = (id, A, Z, m) => { if (Math.hypot(m[0] - (A[0]+Z[0])/2, m[1] - (A[1]+Z[1])/2) < 0.5) delete f.paths[id]; else f.paths[id] = SC.ctrlFromMid(A, Z, m).map(v => Math.round(v*10)/10); };
+    f.paths = f.paths || {}; bend(drag.handle, a, z, [x, y]);
+    const q = UI.pairs && SC.partnerOf(cur, drag.handle), a2 = q && prev.pos[q], z2 = q && f.pos[q];   // the partner's path bends the same way
+    if (a2 && z2) bend(q, a2, z2, [(a2[0]+z2[0])/2 + x - (a[0]+z[0])/2, (a2[1]+z2[1])/2 + y - (a[1]+z[1])/2]);
+    if (!Object.keys(f.paths).length) delete f.paths;
     needDraw = true; $('fHint').innerHTML = `<b>${esc(nameOf(drag.handle))}</b>: curved path. Double-click the handle to straighten it.`; return;
   }
-  if (UI.snap){ x = Math.round(x*2)/2; y = Math.round(y*2)/2; if (!drag.prop){ x = Math.round(x); y = Math.round(y); } }
-  x = Math.max(-ST.w/2+1, Math.min(ST.w/2-1, x)); y = Math.max(1, Math.min(ST.d-1, y));
   if (drag.prop){
+    const ps = UI.snap ? Math.min(UI.snap, 0.5) : 0; x = snapTo(x, ps); y = snapTo(y, ps);
+    x = Math.max(-ST.w/2+1, Math.min(ST.w/2-1, x)); y = Math.max(1, Math.min(ST.d-1, y));
     const old = f.props[drag.prop] || {}; f.props[drag.prop] = Object.assign({}, old, {on:true, x, y, rot:old.rot||0});
     UI.selProp = drag.prop; needDraw = true;
     const pr = cur.props.find(q => q.id === drag.prop); $('fHint').innerHTML = `<b>${esc(pr ? pr.name : 'Prop')}</b>: ${esc(spotText(x,y))}`;
     return;
   }
-  // keep curved paths into and out of this spot the same shape
-  const old = f.pos[drag.id], nx = F[drag.S.idx+1];
-  if (old){ const dx = (x - old[0])/2, dy = (y - old[1])/2;
-    [f, nx].forEach(ff => { const c = ff && ff.paths && ff.paths[drag.id]; if (c) ff.paths[drag.id] = [Math.round((c[0]+dx)*10)/10, Math.round((c[1]+dy)*10)/10]; }); }
-  f.pos[drag.id] = [x,y]; UI.sel = drag.id; needDraw = true;
-  $('fHint').innerHTML = `<b>${esc(nameOf(drag.id))}</b>: ${esc(spotText(x,y))}`;
+  const ids = drag.group.filter(id => f.pos[id] || id === drag.id);
+  if (!drag.start){ drag.start = {}; ids.forEach(id => { if (f.pos[id]) drag.start[id] = f.pos[id].slice(); }); }
+  if (UI.snap){ x = snapTo(x, UI.snap); y = snapTo(y, UI.snap); }
+  else { [x, y] = SC.magnet(f.pos, x, y, ids); x = snapTo(x, 0); y = snapTo(y, 0); }   // free, but lines up with other dancers
+  const s0 = drag.start[drag.id];
+  if (!s0){ x = Math.max(-ST.w/2+1, Math.min(ST.w/2-1, x)); y = Math.max(1, Math.min(ST.d-1, y)); moveOne(drag.S.idx, drag.id, x, y); }
+  else {
+    const [dx, dy] = SC.clampGroupMove(ST, ids.map(id => drag.start[id]), x - s0[0], y - s0[1]);
+    ids.forEach(id => { const q = drag.start[id]; if (q) moveOne(drag.S.idx, id, Math.round((q[0]+dx)*100)/100, Math.round((q[1]+dy)*100)/100); });
+  }
+  const at = f.pos[drag.id]; drag.hot = at; if (!UI.multi.length) UI.sel = drag.id; needDraw = true;
+  $('fHint').innerHTML = ids.length > 1 ? `<b>${ids.length} dancers</b> moving together. ${esc(nameOf(drag.id))}: ${esc(spotText(at[0], at[1]))}` : `<b>${esc(nameOf(drag.id))}</b>: ${esc(spotText(at[0], at[1]))}`;
 });
 fsvg.addEventListener('pointerup', () => {
   if (!drag) return; const d = drag; drag = null;
+  if (d.box){
+    if (!d.moved){ if (UI.sel || UI.selProp || UI.multi.length){ UI.sel = null; UI.hl = null; UI.selProp = null; UI.multi = []; renderDancers(); renderProps(true); renderFPanel(true); updateFHint(); } needDraw = true; return; }
+    const S = stateAt(beatAt(aud.currentTime||0)), x0 = Math.min(d.p0.x, d.p1.x), x1 = Math.max(d.p0.x, d.p1.x), y0 = Math.min(d.p0.y, d.p1.y), y1 = Math.max(d.p0.y, d.p1.y);
+    const hit = cur.dancers.filter(x => { const q = S.pos[x.id]; if (!q) return false; const [X, Y] = fStage.toS(q[0], q[1]); return X >= x0 && X <= x1 && Y >= y0 && Y <= y1; }).map(x => x.id);
+    const before = d.add ? (UI.multi.length ? UI.multi : (UI.sel ? [UI.sel] : [])) : [];
+    setMulti([...new Set(before.concat(hit))]); return;
+  }
   if (d.handle){ if (d.moved){ computeWarnings(); save(); renderWarnings(); renderFPanel(true); } updateFHint(); return; }
   if (d.prop){
     if (d.moved){ computeWarnings(); save(); renderWarnings(); } else UI.selProp = UI.selProp === d.prop ? null : d.prop;
     renderProps(true); needDraw = true; updateFHint(); return;
   }
   if (d.moved){ computeWarnings(); save(); renderDancers(); renderWarnings(); renderProps(true); renderFPanel(true); }
-  else { UI.sel = UI.sel === d.id ? null : d.id; UI.hl = null; renderDancers(); renderFPanel(true); }
+  else { UI.multi = []; UI.sel = UI.sel === d.id ? null : d.id; UI.hl = null; renderDancers(); renderFPanel(true); }
   needDraw = true; updateFHint();
 });
 
@@ -1600,7 +1655,7 @@ function renderProps(force){
     name.addEventListener('input', e => { pr.name = e.target.value || 'Prop'; save(); needDraw = true; });
     name.addEventListener('change', () => { computeWarnings(); renderWarnings(); });
     row.querySelector('[data-a="del"]').addEventListener('click', () => {
-      cur.props = cur.props.filter(q => q !== pr); cur.formations.forEach(fm => { if (fm.props) delete fm.props[pr.id]; });
+      cur.props = cur.props.filter(q => q !== pr); allF().forEach(fm => { if (fm.props) delete fm.props[pr.id]; });
       if (UI.selProp === pr.id) UI.selProp = null; computeWarnings(); save(); renderProps(true); renderWarnings(); needDraw = true; toast(`Removed ${pr.name}.`);
     });
     const on = row.querySelector('[data-a="on"]');
@@ -1623,6 +1678,7 @@ $('addProp').addEventListener('click', () => {
   cur.props.push(pr);
   const S = stateAt(beatAt(aud.currentTime||0)), from = cur.formations.length ? (S.moving ? S.next : Math.max(0, S.idx)) : 0, slot = (cur.props.length - 1) % 5;
   cur.formations.forEach((fm, i) => { fm.props = fm.props || {}; fm.props[pr.id] = i < from ? {on:false} : {on:true, x:-8 + slot*4, y:Math.max(2, stg().d - 4), rot:0, mover:''}; });
+  (cur.skipped || []).forEach(fm => { fm.props = fm.props || {}; fm.props[pr.id] = {on:false}; });
   UI.selProp = pr.id; computeWarnings(); save(); renderProps(true); renderWarnings(); needDraw = true;
   toast(cur.formations.length ? `Added ${pr.name} from "${cur.formations[from].name}" on. Drag it into place${from > 0 ? ' and choose who brings it on' : ''}.` : `Added ${pr.name}. It appears on stage once you add a formation.`);
 });
@@ -1631,14 +1687,37 @@ function updateFHint(){
   if (!F.length) h = cur.dancers.length ? 'Scrub to the count where the first formation should land, then press <b>Add formation here</b>.' : 'Add your dancers first, then add a formation.';
   else if (!aud.paused) h = 'Playing. Pause to move dancers.';
   else if (S.moving) h = `Travelling into <b>${esc(F[S.next].name)}</b>. Jump to a formation to move dancers.`;
-  else h = `Drag dancers to set their spots for <b>${esc(F[S.idx].name)}</b>.${UI.snap ? ' Spots snap to 1 ft.' : ''} Tap a dancer to set which way they face, when they move, and to curve their path.`;
+  else if (UI.locked) h = `The stage is locked, so dancers and props can't be moved by accident. Untick <b>Lock stage</b> to move them.`;
+  else if (UI.multi.length > 1) h = `<b>${UI.multi.length} dancers</b> selected: drag any of them to move the group. Shift-click to add or remove someone; Esc to let go.`;
+  else h = `Drag dancers to set their spots for <b>${esc(F[S.idx].name)}</b>.${UI.snap === 1 ? ' Spots snap to 1 ft.' : UI.snap ? ' Spots snap to ½ ft.' : ' Spots line up with other dancers as you drag.'} Click a dancer to set which way they face, when they move, and to curve their path. Shift-click or drag a box to move several at once.`;
   if (fStage.view === '3d') h = '3D view from the audience: drag to change your seat, double-click for the centre seat. Switch to Audience to move dancers.';
   $('fHint').innerHTML = h;
 }
 function renderFStrip(S){
   const box = $('fstrip'); box.innerHTML = '';
-  cur.formations.forEach((f,i) => { const b = document.createElement('button'); b.type='button'; b.className='fchip'; if (!S.moving && S.idx===i) b.classList.add('current'); if (S.moving && S.next===i) b.classList.add('next');
+  const list = cur.formations.map((f, i) => ({f, i})).concat((cur.skipped || []).map(f => ({f, i:-1}))).sort((a, b) => a.f.at - b.f.at || a.i - b.i);
+  list.forEach(({f, i}) => { const b = document.createElement('button'); b.type='button'; b.className='fchip';
+    if (i < 0){ b.classList.add('skipped'); b.title = "Skipped: it doesn't play, print, go into videos or get checked. Click to put it back.";
+      b.innerHTML = `<span class="n">${esc(f.name)}</span><span class="w">Skipped · ${esc(beatLabel(f.at,true))}</span>`; b.addEventListener('click', () => unskipF(f)); box.appendChild(b); return; }
+    if (!S.moving && S.idx===i) b.classList.add('current'); if (S.moving && S.next===i) b.classList.add('next');
     b.innerHTML = `<span class="n">${i+1}. ${esc(f.name)}</span><span class="w">${esc(beatLabel(f.at,true))}</span>`; b.addEventListener('click', () => seekBeat(f.at)); box.appendChild(b); });
+}
+/* Skip: a formation set aside stays in the number (cur.skipped) but doesn't play, print, go into videos or get
+   checked, so you can try the number with and without it. Older copies of the apps simply don't see it. */
+function skipF(f){
+  const i = cur.formations.indexOf(f); if (i < 0) return; cur.formations.splice(i, 1); cur.skipped = (cur.skipped || []).concat(f);
+  computeWarnings(); save(); lastIdx = null; needDraw = true; renderFPanel(true); renderWarnings(); renderCues(); toast(`Skipped ${f.name}. Click it under the stage to put it back.`);
+}
+function unskipF(f){
+  if (cur.formations.some(o => o.at === f.at)){ toast(`Another formation arrives on ${beatLabel(f.at)}. Move that one first, then put ${f.name} back.`); return; }
+  cur.skipped = (cur.skipped || []).filter(o => o !== f); if (!cur.skipped.length) delete cur.skipped;
+  cur.formations.push(f); sortF(); computeWarnings(); save(); seekBeat(f.at); lastIdx = null; needDraw = true; renderFPanel(true); renderWarnings(); renderCues(); toast(`${f.name} is back in the number.`);
+}
+function setPartner(a, b){
+  cur.dancers.forEach(x => { if (x.id === a || x.id === b || x.partner === a || (b && x.partner === b)) delete x.partner; });
+  const A = cur.dancers.find(x => x.id === a), B = b && cur.dancers.find(x => x.id === b); if (A && B){ A.partner = B.id; B.partner = A.id; }
+  computeWarnings(); save(); renderFPanel(true); renderWarnings(); needDraw = true;
+  toast(A && B ? `${A.name} and ${B.name} are partners: they move and turn as a pair, and can stand close.` : `${A ? A.name : 'They'} no longer has a partner.`);
 }
 function staggerSummary(i){
   const f = cur.formations[i]; if (!f.timing || !Object.keys(f.timing).length) return 'Everyone moves together.';
@@ -1662,10 +1741,15 @@ function renderFPanel(force){
     if (d){
       const fd = SC.normDeg(faceOf(f, d.id)), [wa, wb] = S.idx > 0 ? moveWindow(S.idx, d.id).map(v => v - ts) : [0, 0], curved = !!(f.paths && f.paths[d.id]);
       dbox = `<div class="dbox"><div class="dbox-head"><span class="dot sm" style="background:${d.color}">${esc(initials(d))}</span><b>${esc(d.name)}</b><span class="muted">in ${esc(f.name)}</span></div>
+        <div class="inline"><span class="label">Partner</span><select id="dPartner" aria-label="Partner"><option value="">No partner</option>${cur.dancers.filter(x => x.id !== d.id).map(x => `<option value="${x.id}" ${SC.partnerOf(cur, d.id) === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
         <div class="inline"><span class="label">Facing</span><button class="btn small" id="faceL" type="button" title="Turn 45° to the left" aria-label="Turn left">⟲</button><span class="face-txt">${esc(SC.faceText(fd).replace(/^./, c => c.toUpperCase()))}</span><button class="btn small" id="faceR" type="button" title="Turn 45° to the right" aria-label="Turn right">⟳</button><button class="btn small" id="faceFront" type="button">Front</button><button class="x" id="faceAll" type="button">Everyone faces this way</button></div>
         ${S.idx > 0 && len > 0 ? `<div class="inline"><span class="label">Moves</span><span class="muted">from</span><select id="tA" aria-label="Starts moving on">${tOpts(0, len-1, wa)}</select><span class="muted">to</span><select id="tB" aria-label="Arrives on">${tOpts(1, len, wb)}</select></div>
         <div class="inline"><span class="label">Path</span>${curved ? `<span class="muted">Curved.</span><button class="btn small" id="straightBtn" type="button">Straighten</button>` : '<span class="muted">Straight. Drag the ◆ on their path to curve it.</span>'}</div>` : ''}</div>`;
     }
+    const grp = UI.multi.map(id => cur.dancers.find(x => x.id === id)).filter(x => x && f.pos[x.id]);
+    if (grp.length > 1) dbox = `<div class="dbox"><div class="dbox-head"><b>${grp.length} dancers selected</b></div><div class="muted" style="font-size:12.5px">${esc(grp.map(x => x.name).join(', '))}</div>
+      <div class="inline"><span class="label">Facing</span><button class="btn small" id="gFaceL" type="button" title="Turn them all 45° to the left" aria-label="Turn them all left">⟲</button><button class="btn small" id="gFaceR" type="button" title="Turn them all 45° to the right" aria-label="Turn them all right">⟳</button><button class="btn small" id="gFront" type="button">Front</button><button class="x" id="gClear" type="button">Clear selection</button></div>
+      <span class="muted" style="font-size:12.5px">Drag any of them on the stage to move the group; they keep their spacing.</span></div>`;
     $('fTitle').textContent = `Formation ${S.idx+1} of ${F.length}`;
     box.innerHTML = `<div class="fgrid">
       <div class="field"><label class="label" for="fName">Name</label><input type="text" id="fName" value="${esc(f.name)}" style="width:100%"></div>
@@ -1683,7 +1767,7 @@ function renderFPanel(force){
         <button class="btn small" id="fUncross" data-icon="shuffle" type="button" title="Keep these spots but swap who stands where, so everyone travels the least and paths cross as little as possible">Fewest crossings</button></div></div>
       ${dbox}
       ${noteOf(f.at)}
-      <div class="inline">${addBtn}<button class="btn small danger" id="delF" type="button">Delete formation</button></div></div>`;
+      <div class="inline">${addBtn}<button class="btn small" id="skipF" type="button" title="Set this formation aside: it stays in the number but doesn't play, print, go into videos or get checked">Skip formation</button><button class="btn small danger" id="delF" type="button">Delete formation</button></div></div>`;
     $('fName').addEventListener('input', e => { f.name = e.target.value || 'Untitled'; save(); renderFStrip(stateAt(beatAt(aud.currentTime||0))); });
     $('fNote').addEventListener('input', e => { f.note = e.target.value; if (!f.note.trim()) delete f.note; save(); });
     const reAt = () => { const s = cur.sections[+$('fSec').value], ph = Math.max(1, parseInt($('fPh').value,10)||1), ct = Math.max(1, Math.min(cur.phrase, parseInt($('fCt').value,10)||1)), at = (s.start-1+ph-1)*cur.phrase + (ct-1);
@@ -1698,13 +1782,16 @@ function renderFPanel(force){
       computeWarnings(); save(); renderFPanel(true); renderWarnings(); renderCues(); needDraw = true; };
     const so = $('stagOrder'); if (so){ so.addEventListener('change', applyStagger); $('stagLen').addEventListener('change', applyStagger); }
     if (d){
-      const setFace = v => { f.face = f.face || {}; v = SC.normDeg(v); if (v) f.face[d.id] = v; else delete f.face[d.id]; if (!Object.keys(f.face).length) delete f.face; save(); renderFPanel(true); renderCues(); needDraw = true; };
+      // with Partners together, the partner turns by the same amount (so a couple facing each other still does)
+      const setFace = v => { f.face = f.face || {}; const by = v - faceOf(f, d.id), put = (id, a) => { a = SC.normDeg(a); if (a) f.face[id] = a; else delete f.face[id]; }; put(d.id, v);
+        const q = UI.pairs && SC.partnerOf(cur, d.id); if (q && f.pos[q]) put(q, faceOf(f, q) + by); if (!Object.keys(f.face).length) delete f.face; save(); renderFPanel(true); renderCues(); needDraw = true; };
+      $('dPartner').addEventListener('change', e => setPartner(d.id, e.target.value));
       $('faceL').addEventListener('click', () => setFace(faceOf(f, d.id) - 45));
       $('faceR').addEventListener('click', () => setFace(faceOf(f, d.id) + 45));
       $('faceFront').addEventListener('click', () => setFace(0));
       $('faceAll').addEventListener('click', () => { const v = SC.normDeg(faceOf(f, d.id)); f.face = {}; if (v) cur.dancers.forEach(x => { f.face[x.id] = v; }); else delete f.face; save(); renderFPanel(true); renderCues(); needDraw = true; toast(v ? `Everyone in ${f.name} is ${SC.faceText(v)}.` : `Everyone in ${f.name} faces front.`); });
       const ta = $('tA'), tb = $('tB');
-      if (ta){ const setT = () => { let a = +ta.value, z = +tb.value; if (z <= a) z = Math.min(len, a + 1); f.timing = f.timing || {}; if (a === 0 && z === len) delete f.timing[d.id]; else f.timing[d.id] = [a, z]; if (!Object.keys(f.timing).length) delete f.timing; f.stagger = {order:'custom', len:z-a}; computeWarnings(); save(); renderFPanel(true); renderWarnings(); renderCues(); needDraw = true; };
+      if (ta){ const setT = () => { let a = +ta.value, z = +tb.value; if (z <= a) z = Math.min(len, a + 1); f.timing = f.timing || {}; const q = UI.pairs && SC.partnerOf(cur, d.id); [d.id].concat(q && f.pos[q] ? [q] : []).forEach(id => { if (a === 0 && z === len) delete f.timing[id]; else f.timing[id] = [a, z]; }); if (!Object.keys(f.timing).length) delete f.timing; f.stagger = {order:'custom', len:z-a}; computeWarnings(); save(); renderFPanel(true); renderWarnings(); renderCues(); needDraw = true; };
         ta.addEventListener('change', setT); tb.addEventListener('change', setT); }
       const sb = $('straightBtn'); if (sb) sb.addEventListener('click', () => straighten(f, d.id));
     }
@@ -1714,6 +1801,13 @@ function renderFPanel(force){
       placeAll(SC.assignSpots(fromPos(), SC.templatePoints(kind, ids.length, stg()), ids), `${f.name}: ${t.label.toLowerCase()}. Drag anyone to adjust.`); });
     $('fUncross').addEventListener('click', () => { const have = ids.filter(id => f.pos[id]); if (have.length < 2) return;
       placeAll(SC.assignSpots(fromPos(), have.map(id => f.pos[id]), have), S.idx > 0 ? 'Swapped spots so everyone travels the least.' : 'This is the opening formation; nothing travels into it.'); });
+    $('skipF').addEventListener('click', () => skipF(f));
+    if (grp.length > 1){
+      const ids = UI.pairs ? SC.withPartners(cur, grp.map(x => x.id)) : grp.map(x => x.id);
+      const turn = (by, abs) => { f.face = f.face || {}; ids.forEach(id => { if (!f.pos[id]) return; const v = SC.normDeg(abs ? 0 : faceOf(f, id) + by); if (v) f.face[id] = v; else delete f.face[id]; }); if (!Object.keys(f.face).length) delete f.face; save(); renderCues(); needDraw = true; };
+      $('gFaceL').addEventListener('click', () => turn(-45)); $('gFaceR').addEventListener('click', () => turn(45)); $('gFront').addEventListener('click', () => turn(0, true));
+      $('gClear').addEventListener('click', () => setMulti([]));
+    }
     $('delF').addEventListener('click', () => { F.splice(S.idx,1); computeWarnings(); save(); lastIdx = null; needDraw = true; renderFPanel(true); renderWarnings(); toast(`Deleted ${f.name}.`); });
   }
   const add = $('addF'); if (add) add.addEventListener('click', addFormationHere);
@@ -1752,7 +1846,7 @@ function renderDancers(){
     row.querySelector('.dot').addEventListener('click', tog); row.querySelector('[data-a="f"]').addEventListener('click', tog);
     row.querySelector('input').addEventListener('input', e => { d.name = e.target.value || 'Dancer'; save(); needDraw = true; renderCues(); });
     row.querySelector('input').addEventListener('change', () => { computeWarnings(); renderWarnings(); renderDancers(); renderFollow(); });
-    row.querySelector('[data-a="d"]').addEventListener('click', () => { cur.dancers = cur.dancers.filter(x => x !== d); cur.formations.forEach(f => { delete f.pos[d.id]; Object.values(f.props||{}).forEach(s => { if (s.mover === d.id) s.mover = ''; }); }); if (UI.sel === d.id) UI.sel = null; computeWarnings(); save(); renderDancers(); renderWarnings(); renderFollow(); needDraw = true; });
+    row.querySelector('[data-a="d"]').addEventListener('click', () => { cur.dancers = cur.dancers.filter(x => x !== d); allF().forEach(f => { delete f.pos[d.id]; Object.values(f.props||{}).forEach(s => { if (s.mover === d.id) s.mover = ''; }); }); cur.dancers.forEach(x => { if (x.partner === d.id) delete x.partner; }); UI.multi = UI.multi.filter(x => x !== d.id); if (UI.sel === d.id) UI.sel = null; computeWarnings(); save(); renderDancers(); renderWarnings(); renderFollow(); needDraw = true; });
     box.appendChild(row);
   });
   renderCues();
@@ -1769,7 +1863,11 @@ function renderCues(){
   box.querySelectorAll('.cue').forEach(c => c.addEventListener('click', () => seekBeat(+c.dataset.at)));
 }
 function renderFormsSide(){ renderStagePanel(); renderRosters(); renderFPanel(true); renderProps(true); renderWarnings(); renderDancers(); updateFHint(); renderFStrip(stateAt(beatAt(aud.currentTime||0))); }
-$('snapChk').addEventListener('change', e => { UI.snap = e.target.checked; updateFHint(); });
+$('snapSel').value = String(UI.snap); $('guideChk').checked = UI.guides; $('pairChk').checked = UI.pairs; $('lockChk').checked = UI.locked;
+$('snapSel').addEventListener('change', e => { UI.snap = +e.target.value; saveTools(); updateFHint(); });
+$('guideChk').addEventListener('change', e => { UI.guides = e.target.checked; saveTools(); needDraw = true; });
+$('pairChk').addEventListener('change', e => { UI.pairs = e.target.checked; saveTools(); });
+$('lockChk').addEventListener('change', e => { UI.locked = e.target.checked; saveTools(); updateFHint(); needDraw = true; });
 $('ghostChk').addEventListener('change', e => { UI.ghosts = e.target.checked; needDraw = true; });
 /* saved classes (rosters): reuse the same dancers in every number */
 async function renderRosters(){
@@ -1800,7 +1898,7 @@ $('rosterSel').addEventListener('change', async e => {
 function addDancerNamed(name, color){
   const used = new Set(cur.dancers.map(d=>d.color)); if (!color || used.has(color)) color = DCOL.find(c => !used.has(c)) || DCOL[cur.dancers.length % DCOL.length];
   const d = {id:uid('d'), name, color}, n = cur.dancers.length;
-  const ST = stg(), lim = ST.w/2 - 1; cur.formations.forEach(f => { f.pos[d.id] = [Math.max(-lim, Math.min(lim, -lim + 1 + (n % Math.max(1, Math.floor(ST.w/2) - 1))*2)), ST.d - 2]; });
+  const ST = stg(), lim = ST.w/2 - 1; allF().forEach(f => { f.pos[d.id] = [Math.max(-lim, Math.min(lim, -lim + 1 + (n % Math.max(1, Math.floor(ST.w/2) - 1))*2)), ST.d - 2]; });
   cur.dancers.push(d); computeWarnings(); save(); renderDancers(); renderWarnings(); renderFollow(); renderFPanel(true); updateFHint(); renderRosters(); needDraw = true;
 }
 $('addDancer').addEventListener('click', () => addDancerNamed(`Dancer ${cur.dancers.length+1}`));
@@ -1808,7 +1906,7 @@ $('addDancer').addEventListener('click', () => addDancerNamed(`Dancer ${cur.danc
 /* ================= share & print ================= */
 function shareObject(){
   return {app:'choreo-workbook', format:1, exported:new Date().toISOString(), project:{uid:cur.uid, updated:cur.updated || cur.created || 0, base:cur.base || 0, title:cur.title, style:cur.style, bpm:cur.bpm, offset:cur.offset, phrase:cur.phrase,
-    sections:cur.sections, notes:cur.notes, dancers:cur.dancers, formations:cur.formations, props:cur.props, stage:cur.stage || null, peaks:cur.peaks,
+    sections:cur.sections, notes:cur.notes, dancers:cur.dancers, formations:cur.formations, skipped:cur.skipped && cur.skipped.length ? cur.skipped : undefined, props:cur.props, stage:cur.stage || null, peaks:cur.peaks,
     audio:cur.audio ? {name:cur.audio.name, duration:cur.audio.duration, demo:!!cur.audio.demo} : null, video:cur.video ? {name:cur.video.name, offset:cur.video.offset, mirror:cur.video.mirror} : null}};
 }
 let lastSharePath = null;
@@ -2641,7 +2739,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight'){ e.preventDefault(); stepPhrase(1); }
   else if (e.key === 'l' || e.key === 'L'){ if (UI.loop) clearLoop(); else $('loopPhraseBtn').click(); }
   else if (e.key === 'm' || e.key === 'M') $('mirrorBtn').click();
-  else if (e.key === 'Escape'){ UI.sel = null; UI.hl = null; UI.selProp = null; if (UI.tab === 'forms'){ renderDancers(); renderProps(true); } needDraw = true; }
+  else if (e.key === 'Escape'){ UI.sel = null; UI.hl = null; UI.selProp = null; UI.multi = []; if (UI.tab === 'forms'){ renderDancers(); renderProps(true); renderFPanel(true); updateFHint(); } needDraw = true; }
 });
 
 /* ================= updates =================

@@ -8,7 +8,10 @@
      formation.timing[dancerId] = [a, b]   this dancer moves from count a to count b of the travel (0 = travel start)
      formation.face[dancerId]   = degrees  which way the dancer faces: 0 front, 90 stage left, 180 back, 270 stage right
      formation.ease             = 'smooth' | 'steady'
-     formation.note             = text shown with the formation */
+     formation.note             = text shown with the formation
+     dancer.partner             = id of this dancer's partner (both dancers point at each other)
+   project.skipped holds formations set aside with "Skip": they stay in the file but don't play, print or check,
+   so nothing here reads them. */
 (function (root) {
   'use strict';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -121,9 +124,72 @@
       const sorted = ids.slice().sort((a, b) => key(a) - key(b)); groups = [];
       sorted.forEach(id => { const g = groups[groups.length - 1]; if (g && Math.abs(key(g[0]) - key(id)) <= 1.5) g.push(id); else groups.push([id]); });
     }
+    const gi = {}; groups.forEach((g, k) => g.forEach(id => { gi[id] = k; }));   // partners move together
+    ids.forEach(id => { const q = partnerOf(p, id); if (q && gi[q] != null && gi[id] < gi[q]) { groups[gi[q]] = groups[gi[q]].filter(x => x !== q); groups[gi[id]].push(q); gi[q] = gi[id]; } });
+    groups = groups.filter(g => g.length);
     const t = {}, n = groups.length, step = n > 1 ? (len - moveLen) / (n - 1) : 0;
     groups.forEach((g, gi) => { const a = Math.round(gi * step); g.forEach(id => { t[id] = [a, Math.min(len, a + moveLen)]; }); });
     return t;
+  }
+
+  /* ---------- partners, groups and guides (for the editors) ---------- */
+  // A dancer's partner, or null. Both dancers must point at each other (dancer.partner).
+  function partnerOf(p, id) {
+    const D = (p && p.dancers) || [], d = D.find(x => x.id === id); if (!d || !d.partner || d.partner === id) return null;
+    const q = D.find(x => x.id === d.partner); return q && q.partner === id ? q.id : null;
+  }
+  // ids plus their partners: who moves when these dancers are dragged with "Partners together" on.
+  function withPartners(p, ids) { const s = new Set(ids); ids.forEach(id => { const q = partnerOf(p, id); if (q) s.add(q); }); return [...s]; }
+  // The furthest a group of spots can move by (dx, dy) and all stay 1 ft inside the stage, as one dancer does.
+  function clampGroupMove(st, pts, dx, dy) {
+    let x0 = -Infinity, x1 = Infinity, y0 = -Infinity, y1 = Infinity;
+    pts.forEach(q => { if (!q) return; x0 = Math.max(x0, -st.w / 2 + 1 - q[0]); x1 = Math.min(x1, st.w / 2 - 1 - q[0]); y0 = Math.max(y0, 1 - q[1]); y1 = Math.min(y1, st.d - 1 - q[1]); });
+    return [x0 > x1 ? 0 : clamp(dx, x0, x1), y0 > y1 ? 0 : clamp(dy, y0, y1)];
+  }
+  // Dancers in pos (other than skip) standing on the same left-right line (x) or the same depth (y) as the spot.
+  function lineUps(pos, x, y, skip, tol) {
+    tol = tol == null ? 0.05 : tol; const o = { x: [], y: [] };
+    Object.keys(pos || {}).forEach(id => { const q = pos[id]; if (!q || (skip && skip.includes(id))) return; if (Math.abs(q[0] - x) <= tol) o.x.push(id); if (Math.abs(q[1] - y) <= tol) o.y.push(id); });
+    return o;
+  }
+  // With snapping off: a spot within reach of another dancer's line is pulled onto it, like guides in drawing apps.
+  function magnet(pos, x, y, skip, reach) {
+    reach = reach || 0.35; let bx = null, by = null, ex = reach, ey = reach;
+    Object.keys(pos || {}).forEach(id => { const q = pos[id]; if (!q || (skip && skip.includes(id))) return; const ax = Math.abs(q[0] - x), ay = Math.abs(q[1] - y); if (ax < ex) { ex = ax; bx = q[0]; } if (ay < ey) { ey = ay; by = q[1]; } });
+    return [bx == null ? x : bx, by == null ? y : by];
+  }
+  const feetTxt = v => { const r = Math.round(Math.abs(v) * 2) / 2; return r % 1 ? r.toFixed(1) : String(r); };
+  // Guides on the editing stage (SVG string, no pointer events).
+  //   o.rulers: every spot's distance from centre along the upstage edge ("4 SL") and from the front along the
+  //             stage-right edge ("6 ft"), so you can see who is lined up and who is a little off.
+  //   o.hot:    spots being dragged: a line across the stage wherever one lines up with another dancer (o.skip = the
+  //             ids being dragged, so they don't line up with themselves).
+  function svgGuides(p, g, pos, o) {
+    o = o || {}; const st = stageOf(p); let h = '';
+    const ln = (a, b, c, w, dash, op) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} opacity="${op}"/>`;
+    const tx = (q, t, c) => `<text x="${q[0].toFixed(1)}" y="${(q[1] + 2).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="5.6" fill="${c}">${t}</text>`;
+    const spots = Object.values(pos || {}).filter(Boolean);
+    if (o.rulers && spots.length) {
+      const ink = 'var(--floor-ink, #E9EBF4)', fit = (vals, at) => { let last = null; return vals.map(v => ({ v, s: at(v) })).sort((a, b) => a.s[0] - b.s[0] || a.s[1] - b.s[1]).filter(e => { const ok = !last || Math.hypot(e.s[0] - last[0], e.s[1] - last[1]) >= 15; if (ok) last = e.s; return ok; }); };
+      const xs = [...new Set(spots.map(q => Math.round(q[0] * 2) / 2))], ys = [...new Set(spots.map(q => Math.round(q[1] * 2) / 2))];
+      xs.forEach(x => { h += ln(g.toS(x, st.d), g.toS(x, st.d - 0.7), ink, 0.9, '', 0.8); });
+      fit(xs, x => g.toS(x, st.d - 1.4)).forEach(e => { h += tx(e.s, e.v === 0 ? 'C' : `${feetTxt(e.v)} ${e.v > 0 ? 'SL' : 'SR'}`, ink); });
+      ys.forEach(y => { h += ln(g.toS(-st.w / 2, y), g.toS(-st.w / 2 + 0.7, y), ink, 0.9, '', 0.8); });
+      fit(ys, y => g.toS(-st.w / 2 + 2, y)).forEach(e => { h += tx(e.s, `${feetTxt(e.v)} ft`, ink); });
+    }
+    (o.hot || []).forEach(q => {
+      if (!q) return; const L = lineUps(pos, q[0], q[1], o.skip), acc = 'var(--accent, #F2C200)';
+      if (L.x.length) { h += ln(g.toS(q[0], 0), g.toS(q[0], st.d), acc, 1, '4 3', 0.9); h += tx(g.toS(q[0], st.d - 1.4), q[0] === 0 ? 'C' : `${feetTxt(q[0])} ${q[0] > 0 ? 'SL' : 'SR'}`, acc); }
+      if (L.y.length) { h += ln(g.toS(-st.w / 2, q[1]), g.toS(st.w / 2, q[1]), acc, 1, '4 3', 0.9); h += tx(g.toS(-st.w / 2 + 2, q[1]), `${feetTxt(q[1])} ft`, acc); }
+    });
+    return h;
+  }
+  // A thin line between partners standing in pos (drawn under the dancers).
+  function svgPartners(p, g, pos) {
+    let h = ''; const done = new Set();
+    ((p && p.dancers) || []).forEach(d => { const q = partnerOf(p, d.id); if (!q || done.has(q)) return; done.add(d.id); const a = pos[d.id], b = pos[q]; if (!a || !b) return;
+      const A = g.toS(a[0], a[1]), B = g.toS(b[0], b[1]); h += `<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="var(--floor-ink, #E9EBF4)" stroke-width="2.2" stroke-linecap="round" opacity=".35"/>`; });
+    return h;
   }
 
   /* ---------- formation templates and spot assignment ---------- */
@@ -232,10 +298,11 @@
   // Everything worth fixing, sorted by when it happens: [{a, b, beat, text}] (a, b are dancer ids or null).
   function checkSpacing(p, minGap) {
     minGap = minGap || 2; const W = [], F = p.formations || [], D = p.dancers || [], props = p.props || [], st = stageOf(p);
+    const pair = new Set(); D.forEach((d, a) => D.forEach((e, c) => { if (c > a && partnerOf(p, d.id) === e.id) pair.add(a + '-' + c); }));   // partners dance close
     const nameOf = id => (D.find(d => d.id === id) || {}).name || '';
     F.forEach((f, i) => {
-      const stat = new Set();
-      for (let a = 0; a < D.length; a++) for (let c = a + 1; c < D.length; c++) { const P = f.pos[D[a].id], Q = f.pos[D[c].id]; if (!P || !Q) continue; const d = Math.hypot(P[0] - Q[0], P[1] - Q[1]); if (d < minGap) { W.push({ a: D[a].id, b: D[c].id, beat: f.at, text: `${D[a].name} and ${D[c].name} are ${d.toFixed(1)} ft apart in ${f.name}` }); stat.add(a + '-' + c); } }
+      const stat = new Set(pair);
+      for (let a = 0; a < D.length; a++) for (let c = a + 1; c < D.length; c++) { if (pair.has(a + '-' + c)) continue; const P = f.pos[D[a].id], Q = f.pos[D[c].id]; if (!P || !Q) continue; const d = Math.hypot(P[0] - Q[0], P[1] - Q[1]); if (d < minGap) { W.push({ a: D[a].id, b: D[c].id, beat: f.at, text: `${D[a].name} and ${D[c].name} are ${d.toFixed(1)} ft apart in ${f.name}` }); stat.add(a + '-' + c); } }
       if (i === 0) return; const prev = F[i - 1], ts = travelStart(p, i), te = f.at; if (te <= ts) return; const best = {};
       for (let k = 1; k < 24; k++) { const b = ts + (te - ts) * k / 24, S = stateAt(p, b);
         for (let a = 0; a < D.length; a++) for (let c = a + 1; c < D.length; c++) { const key = a + '-' + c; if (stat.has(key)) continue; const p0 = prev.pos[D[a].id], q0 = prev.pos[D[c].id]; if (p0 && q0 && Math.hypot(p0[0] - q0[0], p0[1] - q0[1]) < minGap) continue; const P = S.pos[D[a].id], Q = S.pos[D[c].id]; if (!P || !Q) continue; const d = Math.hypot(P[0] - Q[0], P[1] - Q[1]); if (d < minGap && (!best[key] || d < best[key].d)) best[key] = { d, b }; } }
@@ -445,6 +512,7 @@
 
   const api = { DEF, STAGE_PRESETS, FLOORS, LABELS, clamp, stageOf, geom, marks, markLabel, spotText, faceText, faceVec, normDeg, usesFacing,
     travelStart, moveWindow, stateAt, pathPoints, midOf, ctrlFromMid, staggerTimings, isOn, propMoved, wingOf, propsAt, insideProp, checkSpacing,
-    palette, svgStatic, svgPath, svgFacing, render3D, imageFor, preloadImage, shade, EASE, TEMPLATES, templatePoints, assignSpots, svgMini };
+    palette, svgStatic, svgPath, svgFacing, render3D, imageFor, preloadImage, shade, EASE, TEMPLATES, templatePoints, assignSpots, svgMini,
+    partnerOf, withPartners, clampGroupMove, lineUps, magnet, svgGuides, svgPartners };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StageCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

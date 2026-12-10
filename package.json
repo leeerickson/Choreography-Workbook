@@ -18,7 +18,7 @@
     "start": "electron .",
     "pack:win": "electron-builder --win --x64 --dir --publish never",
     "dist": "npm run pack:win && node build/stamp-exe.js && electron-builder --win --x64 --prepackaged dist/win-unpacked --publish never",
-    "test": "node test/smoke.js && node test/update-test.js && node test/film-test.js && node test/wp-test.js && node test/i18n-test.js",
+    "test": "node test/smoke.js && node test/update-test.js && node test/film-test.js && node test/wp-test.js && node test/i18n-test.js && node test/formation-tools-test.js",
     "sync-core": "node -e \"['stagecore.js','songcore.js','theme.css','icons.js','controls.js','voice.js','voice-data.js','marks.js','i18n.js','i18n-es.js','splash.js'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
     "dist:portable": "npm run pack:win && node build/stamp-exe.js && electron-builder --win portable zip --x64 --prepackaged dist/win-unpacked --publish never",
     "dist:mac": "electron-builder --mac --publish never"

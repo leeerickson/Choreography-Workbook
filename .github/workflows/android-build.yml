@@ -47,6 +47,7 @@ jobs:
           npx playwright install --with-deps chromium
           node test/player-test.js
           node test/editor-test.js
+          node test/tools-test.js
           node test/update-test.js
       - name: Build the APK
         working-directory: mobile/android
