@@ -86,7 +86,11 @@ function makeSong(file){
 
   // 4. A note for this 8-count
   for (let i = 0; i < 1; i++) await page.click('#nextBtn');
+  await page.waitForTimeout(200);   // let the note box move to the new 8-count
   await page.fill('#noteEdit', 'Walk forward 4, turn on 5-6.'); await page.click('#pTitle'); await page.waitForTimeout(150);
+  await page.click('#movesBtn'); await page.waitForSelector('.mv-sheet');
+  await page.click('.mv-cats [data-cat="2"]'); await page.click('.mv-list [data-m="Pirouette"]'); await page.click('.mv-head [data-mv="done"]'); await page.waitForTimeout(150);
+  ok(await page.$eval('#noteEdit', t => t.value) === 'Walk forward 4, turn on 5-6. Pirouette', 'Dance moves adds a move to the 8-count note');
 
   // 5. Second formation two 8-counts later; curve a path
   await page.click('#nextBtn'); await page.click('#nextBtn'); await page.waitForTimeout(150);
@@ -139,7 +143,7 @@ function makeSong(file){
   const file = path.join(tmp, dl.suggestedFilename()); await dl.saveAs(file);
   const zip = await JSZip.loadAsync(fs.readFileSync(file)), data = JSON.parse(await zip.file('project.json').async('string')), P = data.project;
   ok(dl.suggestedFilename() === 'Practice Song.dance' && P.dancers.length === 3 && P.formations.length === 2, 'Send saves a .dance file with the dancers and formations');
-  ok(Object.values(P.notes).includes('Walk forward 4, turn on 5-6.') && P.formations.some(f => f.paths && Object.keys(f.paths).length) && P.formations.some(f => f.face) && typeof P.uid === 'string', 'the file holds the note, the curved path, facing and the number\'s id');
+  ok(Object.values(P.notes).includes('Walk forward 4, turn on 5-6. Pirouette') && P.formations.some(f => f.paths && Object.keys(f.paths).length) && P.formations.some(f => f.face) && typeof P.uid === 'string', 'the file holds the note, the curved path, facing and the number\'s id');
   await page.click('#eClose');
 
   // 8. Sync by file

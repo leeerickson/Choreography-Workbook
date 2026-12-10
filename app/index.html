@@ -521,7 +521,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     </div>
     <div class="col">
       <div class="panel">
-        <div class="panel-head"><h2>Count sheet</h2><span class="muted">Shows in Rehearse and on the printout</span></div>
+        <div class="panel-head"><h2>Count sheet</h2><span class="muted">Shows in Rehearse and on the printout</span><button class="btn small" id="movesBtn" data-icon="footprints" type="button" title="Add common dance moves to a note">Dance moves</button></div>
         <div class="sheet" id="sheet"></div>
       </div>
     </div>
@@ -703,6 +703,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 <script src="voice-data.js"></script>
 <script src="voice.js"></script>
 <script src="marks.js"></script>
+<script src="moves.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1392,6 +1393,7 @@ function renderSheet(){
       const fs = (formAt[p]||[]).map(f => `◆ ${esc(f.name)} on count ${beatParts(f.at).count}`).join(' · ');
       row.innerHTML = `<button class="sheet-num" type="button" title="Jump here">${p-s.start+1}</button><div><textarea id="note${p}" rows="1" placeholder="Steps, cues, arms, facings…" aria-label="${esc(s.name)} ${word()} ${p-s.start+1} note">${esc(cur.notes[p]||'')}</textarea>${fs ? `<div class="form-tag">${fs}</div>` : ''}</div>`;
       row.querySelector('button').addEventListener('click', () => seekPhrase(p));
+      SMoves.track(row.querySelector('textarea')); row.querySelector('textarea').addEventListener('focus', e => { lastNoteBox = e.target.id; });
       row.querySelector('textarea').addEventListener('input', e => { cur.notes[p] = e.target.value; save(); if (chipEls[p]) chipEls[p].classList.toggle('has-note', !!e.target.value.trim()); lastPhrase = null; });
       box.appendChild(row);
     }
@@ -1685,6 +1687,7 @@ function renderFPanel(force){
       ${noteOf(f.at)}
       <div class="inline">${addBtn}<button class="btn small danger" id="delF" type="button">Delete formation</button></div></div>`;
     $('fName').addEventListener('input', e => { f.name = e.target.value || 'Untitled'; save(); renderFStrip(stateAt(beatAt(aud.currentTime||0))); });
+    $('fNote').closest('.field').querySelector('.label').after(SMoves.button(() => $('fNote')));
     $('fNote').addEventListener('input', e => { f.note = e.target.value; if (!f.note.trim()) delete f.note; save(); });
     const reAt = () => { const s = cur.sections[+$('fSec').value], ph = Math.max(1, parseInt($('fPh').value,10)||1), ct = Math.max(1, Math.min(cur.phrase, parseInt($('fCt').value,10)||1)), at = (s.start-1+ph-1)*cur.phrase + (ct-1);
       if (F.some(o => o !== f && o.at === at)){ toast(`Another formation already arrives on ${beatLabel(at)}.`); renderFPanel(true); return; }
@@ -2340,6 +2343,11 @@ function stopCompare(){ if (!UI.compare) return; UI.compare = null; takeVid.paus
 /* ---------- notes on filmed runs ----------
    While watching a run, pause on a moment and click Add note: draw on the picture and/or type a line. The note
    shows for a few seconds at that moment every time the run plays, and is drawn into saved videos (marks.js). */
+/* Dance moves for the count sheet: added to the note you were last writing in, or the 8-count playing now (moves.js) */
+let lastNoteBox = null;
+$('movesBtn').addEventListener('pointerdown', e => e.preventDefault());
+$('movesBtn').addEventListener('click', () => SMoves.open(() => (lastNoteBox && document.getElementById(lastNoteBox)) || document.getElementById('note' + Math.max(1, posAt(aud.currentTime || 0).phrase || 1)) || document.querySelector('#sheet textarea'),
+  {title:'Dance moves', onAdd: () => { const t = document.getElementById(lastNoteBox || ''); if (t) t.scrollIntoView({block:'nearest'}); }}));
 const markLayer = $('markLayer'); let markKey = '';
 function noteWhere(t){ const p = posAt(t); return p.lead ? 'Lead-in' : `${phraseLabel(p.phrase)}, count ${p.count}`; }
 function addRunNote(){

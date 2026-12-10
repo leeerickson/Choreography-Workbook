@@ -4,7 +4,7 @@ Tags: dance, choreography, formations, music, rehearsal
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.8.2
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,9 @@ Options: `open="no"` hides the "Open a .dance file" button, `width="480"` sets t
 To include the music, save the share file in Choreographers Workbook with "Everything, including music and video". Only post music and video you have the right to share.
 
 == Changelog ==
+
+= 0.9.0 =
+* Matches the apps, which can now add common dance moves (turns, jumps, ballet, jazz, hip-hop, tap, arms, facings, counts) to notes in a tap.
 
 = 0.8.2 =
 * Matches the apps: a Draw button on the video lets you draw and type notes on the teacher's video or a filmed run.
