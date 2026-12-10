@@ -131,10 +131,19 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
     ok(m.plan === 'Step touch@0+2 Pirouette@2+2 Sauté@4+1 Fan kick@5+1 Arms up@6+2', `moves and counts are read from a note (${m.plan})`);
     ok(m.spin < -100 && m.none === null && m.es === 1, `a pirouette turns the dancer, notes with no moves leave the figure alone (${m.spin})`);
   }
+  {
+    // the "Moves in 3D" button turns the acting out off and on, and is remembered
+    ok(await page.isVisible('#floorBox .mo-btn'), 'a Moves in 3D button shows on the 3D view');
+    await page.click('#floorBox .mo-btn');
+    const off = await page.evaluate(() => [SMotion.on, localStorage.getItem('motion3d'), document.querySelector('.mo-btn').getAttribute('aria-pressed')].join());
+    await page.click('#floorBox .mo-btn');
+    ok(off === 'false,off,false' && await page.evaluate(() => SMotion.on), `the Moves in 3D button turns moves off and back on (${off})`);
+  }
   ok(top0 === await page.$eval('#floorBox', e => Math.round(e.getBoundingClientRect().height)) && await page.isVisible('#playBtn'), 'switching to 3D does not move the controls');
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
   if (shots) await page.screenshot({ path: path.join(shots, `player-3d-${ENGINE}.png`) });
   await page.click('#floorBox [data-view="aud"]');
+  ok(!(await page.isVisible('#floorBox .mo-btn')), 'the Moves in 3D button hides with the flat stage');
 
   // Film yourself (Chromium's fake camera)
   if (ENGINE === 'chromium'){

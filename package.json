@@ -1,7 +1,7 @@
 {
   "name": "choreography-workbook",
   "productName": "Choreographers Workbook",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Build, rehearse, print and share dance choreography. No login; everything stays on your PC.",
   "main": "main.js",
   "updates": {

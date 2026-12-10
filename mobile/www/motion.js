@@ -223,5 +223,25 @@
       return [head[0], head[1], hr];
     };
   }
-  root.SMotion = { BASE, MOVES, NAMES, plan, at, poseOf, figure, skeleton };
+  // on/off switch, remembered on this device. The apps check SMotion.on before drawing moving dancers.
+  let on = true; try { on = root.localStorage && root.localStorage.getItem('motion3d') !== 'off'; } catch (_) {}
+  function setOn(v) { on = !!v; try { root.localStorage.setItem('motion3d', on ? 'on' : 'off'); } catch (_) {}
+    if (root.document) root.document.querySelectorAll('.mo-btn').forEach(b => b.setAttribute('aria-pressed', String(on))); }
+  // a "Moves in 3D" button on top of a 3D canvas, shown while the canvas is
+  function toggle(cv, redraw) {
+    const doc = root.document; if (!doc || !cv || cv.__mo) return null;
+    if (!doc.getElementById('mo-css')) { const st = doc.createElement('style'); st.id = 'mo-css';
+      st.textContent = '.mo-wrap{position:relative}.mo-btn{position:absolute;left:8px;top:8px;z-index:2;font-family:inherit;font-weight:600;font-size:12px;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(10,12,24,.7);color:#fff;cursor:pointer}'
+        + '.mo-btn::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#777;vertical-align:0}.mo-btn[aria-pressed="true"]::before{background:#f5b83d;box-shadow:0 0 6px #f5b83d}.mo-btn[hidden]{display:none}';
+      doc.head.appendChild(st); }
+    const wrap = doc.createElement('div'); wrap.className = 'mo-wrap'; cv.parentNode.insertBefore(wrap, cv); wrap.appendChild(cv);
+    const b = doc.createElement('button'); b.type = 'button'; b.className = 'mo-btn'; b.textContent = 'Moves in 3D';
+    b.title = 'Dancers act out the moves named in the 8-count notes'; b.setAttribute('aria-pressed', String(on)); wrap.appendChild(b);
+    b.addEventListener('click', e => { e.stopPropagation(); setOn(!on); redraw && redraw(); });
+    ['pointerdown', 'mousedown', 'touchstart', 'dblclick'].forEach(t => b.addEventListener(t, e => e.stopPropagation()));
+    const sync = () => { b.hidden = cv.style.display === 'none'; }; sync();
+    new MutationObserver(sync).observe(cv, { attributes: true, attributeFilter: ['style'] });
+    cv.__mo = b; return b;
+  }
+  root.SMotion = { BASE, MOVES, NAMES, plan, at, poseOf, figure, skeleton, toggle, setOn, get on() { return on; } };
 })(typeof window !== 'undefined' ? window : globalThis);

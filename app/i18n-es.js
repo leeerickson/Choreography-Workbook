@@ -262,7 +262,7 @@
   'Add note here': 'Agregar nota aquí',
   'Pause on a moment, then draw or type.': 'Pausa en un momento y luego dibuja o escribe.',
   'Draw on your run': 'Dibuja sobre tu pasada',
-  'Dance moves': 'Pasos de baile', 'Moves': 'Pasos', 'Tap a move to add it to the note': 'Toca un paso para agregarlo a la nota',
+  'Dance moves': 'Pasos de baile', 'Moves in 3D': 'Pasos en 3D', 'Dancers act out the moves named in the 8-count notes': 'Los bailarines hacen los pasos escritos en las notas de los 8 tiempos', 'Moves': 'Pasos', 'Tap a move to add it to the note': 'Toca un paso para agregarlo a la nota',
   'Add common dance moves to a note': 'Agrega pasos de baile comunes a una nota',
   'Counts': 'Conteos', 'Basics': 'Básicos', 'Turns': 'Giros', 'Jumps & leaps': 'Saltos',
   'Floor work': 'Trabajo de suelo', 'Arms': 'Brazos', 'Facing & travel': 'Orientación y desplazamiento',

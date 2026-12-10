@@ -123,6 +123,11 @@ const AdmZip = require('adm-zip');
   await win.click('#tab-forms [data-view="3d"]'); await win.waitForTimeout(400);
   const lit = await win.$eval('#tab-forms canvas.stage3d', c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i+1] + d[i+2] > 60) n++; return n; });
   ok(lit > 50 && !(await win.isVisible('#fStage')), '3D view draws the stage from the audience');
+  ok(await win.isVisible('#tab-forms .mo-btn'), 'a Moves in 3D button shows on the 3D view');
+  await win.click('#tab-forms .mo-btn');
+  ok(await win.evaluate(() => !SMotion.on && localStorage.getItem('motion3d') === 'off'), 'the Moves in 3D button turns moves off');
+  await win.click('#tab-forms .mo-btn');
+  ok(await win.evaluate(() => SMotion.on), 'and back on');
   await win.click('#tab-forms [data-view="aud"]');
   // saved class
   await win.selectOption('#rosterSel', 'save'); await win.fill('#rosterName', 'Jazz Tuesday'); await win.click('#rosterOk'); await win.waitForTimeout(300);
