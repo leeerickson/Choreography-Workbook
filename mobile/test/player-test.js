@@ -129,6 +129,18 @@ const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/wof
       return { plan, spin: p && p.spin, none, es: SMotion.plan('Giro 1-2').length };
     });
     ok(m.plan === 'Step touch@0+2 Pirouette@2+2 Sauté@4+1 Fan kick@5+1 Arms up@6+2', `moves and counts are read from a note (${m.plan})`);
+    const cov = await page.evaluate(() => {
+      const counts = new Set(['on 1', '1-2', '3-4', '5-6', '7-8', '&', 'a', 'and hold', 'x2', 'x4']);
+      const known = new Set(SMotion.NAMES.map(n => n.toLowerCase())), missing = SMoves.CATS.flatMap(c => c.moves).filter(n => !counts.has(n) && !known.has(n.toLowerCase()));
+      const back = SMotion.at({ 1: 'Face back 1-2' }, 1, 1.9, 8), side = SMotion.plan('Step touch 1-2, other side 3-4')[1];
+      // no sudden jumps anywhere in a busy 8-count
+      let worst = 0, prev = null; const note = 'Walk 1, Pirouette, Sit 4, Get up 5, Face back 6, Arms up 7, Hold 8';
+      for (let w = 0; w < 8; w += 0.02) { const q = SMotion.at({ 1: note }, 1, w, 8); if (prev) worst = Math.max(worst, Math.abs(q.dy - prev.dy) * 40, ...['lh', 'rh', 'la', 'ra'].flatMap(k => q[k].map((x, i) => Math.abs(x - prev[k][i]) / 6))); prev = q; }
+      return { missing, face: back.face, fw: back.fw, side: side && side.name + (side.mirror ? ' mirrored' : ''), worst: Math.round(worst) };
+    });
+    ok(cov.missing.length === 0, `every move in the Dance moves list can be acted out (${cov.missing.join(', ')})`);
+    ok(cov.face === 180 && cov.fw > 0.9 && cov.side === 'Step touch mirrored', `facings and "other side" work (${cov.face}, ${cov.side})`);
+    ok(cov.worst <= 12, `moves flow into each other without jumps (${cov.worst})`);
     ok(m.spin < -100 && m.none === null && m.es === 1, `a pirouette turns the dancer, notes with no moves leave the figure alone (${m.spin})`);
   }
   {

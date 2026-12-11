@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
   const D2R = Math.PI / 180;
-  const BASE = { dx: 0, dy: 0, spin: 0, lean: 0, tilt: 0, lh: [0, 4, 0], rh: [0, 4, 0], la: [0, 12, 12], ra: [0, 12, 12] };
+  const BASE = { dx: 0, dy: 0, spin: 0, face: 0, fw: 0, lean: 0, tilt: 0, lh: [0, 4, 0], rh: [0, 4, 0], la: [0, 12, 12], ra: [0, 12, 12] };
   // arm and leg shapes: arms [forward, out to the side, elbow], legs [forward, out to the side, knee]
   const AR = { low: [0, 12, 12], first: [65, 22, 75], second: [0, 88, 12], fifth: [8, 165, -22], V: [10, 150, 12], jazz: [0, 95, 0], punch: [90, 0, 0],
     clap: [80, 10, 70], reach: [150, 10, 0], hips: [-15, 45, 115], front: [85, 8, 8], up: [10, 172, 0] };
@@ -40,6 +40,12 @@
   const kick = (h, o) => ({ len: 1, keys: [[0, {}], [0.25, { rh: [20, 4, 30], ...both(AR.side || AR.second) }], [0.5, { rh: [h, 4, 0], lean: -6, ...both(AR.second), ...(o || {}) }], [1, {}]] });
   const fanKick = { len: 1, keys: [[0, {}], [0.22, { rh: [45, -38, 0], ...both(AR.second) }], [0.55, { rh: [115, 15, 0], lean: -8, dy: 0.05, ...both(AR.second) }], [0.8, { rh: [55, 62, 0], ...both(AR.second) }], [1, {}]] };
   const keys = (len, list) => ({ len, keys: list });
+  // turn to face a stage direction (absolute: 0 front, 180 back, 90 stage left, -90 stage right), stepping round
+  const face = (deg, len) => { len = len || 1; return { len, keys: [[0, { face: deg }], [len * 0.25, { face: deg, fw: 0.45, dy: 0.04, rh: [22, 6, 30], ...both([15, 25, 25]) }],
+    [len * 0.6, { face: deg, fw: 1, dy: -0.06, lh: [4, 5, 12], rh: [4, 5, 12] }], [len, { face: deg, fw: 1 }]] }; };
+  const quarter = (sp, len) => { len = len || 1; return { len, keys: [[0, {}], [len * 0.3, { spin: sp * 0.35, dy: 0.04, rh: [22, 6, 30], ...both([15, 25, 25]) }],
+    [len * 0.7, { spin: sp * 0.95, dy: -0.06, lh: [4, 5, 12], rh: [4, 5, 12] }], [len, { spin: sp }]] }; };
+  const travel = deg => keys(2, walk(2).keys.map(([t, p]) => [t, { ...p, face: deg, fw: Math.min(1, t * 2) }]));
   const shuffle = { len: 1, keys: [[0, {}], [0.25, { rh: [30, 4, 40] }], [0.5, { rh: [-10, 4, 30] }], [0.75, { rh: [4, 4, 10], dy: -0.06 }], [1, {}]] };
   const stomp = pulse({ rh: [35, 4, 70], dy: -0.06, lean: 6, ...both([20, 30, 60]) });
 
@@ -86,7 +92,15 @@
     'Hands on hips': hold(both(AR.hips)), 'Reach': hold({ ...both(AR.reach), dy: 0.15, lean: -4 }), 'Swing arms': keys(2, [[0, {}], [0.5, { la: [70, 10, 20], ra: [-40, 10, 10] }], [1, { la: [-40, 10, 10], ra: [70, 10, 20] }], [1.5, { la: [70, 10, 20], ra: [-40, 10, 10] }], [2, {}]]),
     'Punch': keys(1, [[0, {}], [0.3, { ra: AR.punch, la: [20, 20, 120], lean: 6 }], [1, {}]]), 'Wave': keys(2, [[0, {}], [0.4, { ra: [10, 150, 40] }], [0.8, { ra: [10, 150, -10] }], [1.2, { ra: [10, 150, 40] }], [1.6, { ra: [10, 150, -10] }], [2, {}]]),
     'Frame face': hold({ ...both([40, 60, 140]) }), 'Full turn': turn({ dy: 0.1, ...both(AR.second) }, 1, 2),
-    'Hold': { len: 1, freeze: true }, 'Freeze': { len: 1, freeze: true }
+    'Hold': { len: 1, freeze: true }, 'Freeze': { len: 1, freeze: true },
+    // facing and travel: turn to face that way (front = toward the audience) with a step, or walk that way
+    'Face front': face(0), 'Face back': face(180), 'Face stage left': face(90), 'Face stage right': face(-90),
+    'Quarter turn right': quarter(-90), 'Quarter turn left': quarter(90), 'Half turn': quarter(-180, 2),
+    'Travel downstage': travel(0), 'Travel upstage': travel(180), 'Travel stage left': travel(90), 'Travel stage right': travel(-90),
+    'Cross over': keys(2, walk(2).keys.map(([t, p]) => [t, { ...p, dx: 0.5 * Math.sin(Math.PI * t / 2) }])), 'Switch places': keys(2, walk(2).keys.map(([t, p]) => [t, { ...p, dx: -0.6 * Math.sin(Math.PI * t / 2) }])),
+    'Exit': walk(2, { arms: [25, 14, 25] }), 'Enter': walk(2, { arms: [25, 14, 25] }),
+    // count words that refer to the move before: "Step touch 1-2, other side 3-4", "Pirouette, repeat"
+    'Repeat': { len: 1, ref: 'same' }, 'Other side': { len: 1, ref: 'mirror' }
   };
   const NAMES = Object.keys(MOVES);
 
@@ -117,14 +131,16 @@
     const re = matcher(), found = [], out = []; let m, next = 0; re.lastIndex = 0;
     while ((m = re.exec(text))) { const name = ALIAS.get(m[2].toLowerCase()); if (name) found.push({ name, at: m.index + m[1].length, end: m.index + m[0].length }); }
     found.forEach((f, i) => {
-      const mv = MOVES[f.name], stop = i + 1 < found.length ? found[i + 1].at : text.length, rest = text.slice(f.end, stop);
+      let mv = MOVES[f.name], name = f.name, mirror = false;
+      if (mv.ref) { const pv = out[out.length - 1]; if (!pv) return; name = pv.name; mirror = mv.ref === 'mirror' ? !pv.mirror : !!pv.mirror; mv = { len: pv.len }; }
+      const stop = i + 1 < found.length ? found[i + 1].at : text.length, rest = text.slice(f.end, stop);
       const clause = rest.split(/[.;,]/)[0];
       let c = COUNTS.exec(rest); if (!c) c = LATER.exec(clause);
-      const times = TIMES.exec(clause);
+      const times = TIMES.exec(rest);
       let start = next, len = mv.len * (times ? Math.min(8, +times[1]) : 1);
       if (c) { const a = +c[1], b = c[2] ? +c[2] : a; if (a >= 1 && a <= per && b >= a && b <= per) { start = a - 1; len = b - a + 1; } }
       if (start >= per) return;
-      len = Math.min(len, per - start); out.push({ name: f.name, start, len }); next = start + len;
+      len = Math.min(len, per - start); out.push(mirror ? { name, start, len, mirror } : { name, start, len }); next = start + len;
     });
     if (planCache.size > 400) planCache.clear(); planCache.set(ck, out); return out;
   }
@@ -133,39 +149,90 @@
   const full = o => ({ ...BASE, ...o });
   const ease = x => x * x * (3 - 2 * x);
   function mix(a, b, k) { const o = {}; for (const key in BASE) { const A = a[key], B = b[key]; o[key] = Array.isArray(A) ? A.map((v, i) => v + (B[i] - v) * k) : A + (B - A) * k; } return o; }
-  function poseOf(name, tl) {
-    const ks = MOVES[name].keys; if (!ks) return full({});
-    if (tl <= ks[0][0]) return full(ks[0][1]);
-    for (let i = 1; i < ks.length; i++) if (tl <= ks[i][0]) { const [t0, p0] = ks[i - 1], [t1, p1] = ks[i]; return mix(full(p0), full(p1), ease((tl - t0) / (t1 - t0))); }
-    return full(ks[ks.length - 1][1]);
+  // smooth curves through a move's poses (no stop at each pose), the other way round for "other side"
+  const TENSION = 0.75;
+  function mirrorPose(p) { return { ...p, lh: p.rh, rh: p.lh, la: p.ra, ra: p.la, dx: -p.dx, tilt: -p.tilt, spin: -p.spin, face: -p.face }; }
+  function hermite(p0, p1, m0, m1, h, s) {
+    const s2 = s * s, s3 = s2 * s, a = 2 * s3 - 3 * s2 + 1, b = s3 - 2 * s2 + s, c = -2 * s3 + 3 * s2, d = s3 - s2, o = {};
+    for (const key in BASE) { const A = p0[key], B = p1[key], M0 = m0[key], M1 = m1[key];
+      o[key] = Array.isArray(A) ? A.map((v, i) => a * v + b * h * M0[i] + c * B[i] + d * h * M1[i]) : a * A + b * h * M0 + c * B + d * h * M1; }
+    return o;
   }
-  const endPose = (item, prevEnd) => { const mv = MOVES[item.name]; if (mv.freeze) return prevEnd || full({}); const p = poseOf(item.name, mv.len); p.spin %= 360; return p; };
+  const ZERO = (() => { const z = {}; for (const k in BASE) z[k] = Array.isArray(BASE[k]) ? BASE[k].map(() => 0) : 0; return z; })();
+  function slope(pa, pb, dt) { const o = {}; for (const k in BASE) o[k] = Array.isArray(pa[k]) ? pa[k].map((v, i) => TENSION * (pb[k][i] - v) / dt) : TENSION * (pb[k] - pa[k]) / dt; return o; }
+  const curveCache = new Map();
+  function curve(name) {
+    if (curveCache.has(name)) return curveCache.get(name);
+    const ks = MOVES[name].keys.map(([t, p]) => [t, full(p)]), n = ks.length;
+    const m = ks.map((k, i) => (i === 0 || i === n - 1) ? ZERO : slope(ks[i - 1][1], ks[i + 1][1], ks[i + 1][0] - ks[i - 1][0]));
+    const c = { ks, m }; curveCache.set(name, c); return c;
+  }
+  // a move that ends where it started (walks, step touches, turns) repeats when given more counts; others stretch
+  const cycCache = new Map();
+  function cyclic(name) {
+    if (cycCache.has(name)) return cycCache.get(name);
+    const ks = MOVES[name].keys, a = full(ks[0][1]), b = full(ks[ks.length - 1][1]); let d = Math.abs(a.dy - b.dy) * 30 + Math.abs(a.dx - b.dx) * 30 + Math.abs((b.spin - a.spin) % 360) + Math.abs(a.fw - b.fw) * 90;
+    ['lh', 'rh', 'la', 'ra'].forEach(k => a[k].forEach((v, i) => { d += Math.abs(v - b[k][i]); }));
+    const r = d < 15; cycCache.set(name, r); return r;
+  }
+  function poseOf(name, tl, mirror) {
+    if (!MOVES[name].keys) return full({});
+    const { ks, m } = curve(name); let p;
+    if (tl <= ks[0][0]) p = ks[0][1];
+    else if (tl >= ks[ks.length - 1][0]) p = ks[ks.length - 1][1];
+    else for (let i = 1; i < ks.length; i++) if (tl <= ks[i][0]) { const h = ks[i][0] - ks[i - 1][0]; p = hermite(ks[i - 1][1], ks[i][1], m[i - 1], m[i], h, h > 0 ? (tl - ks[i - 1][0]) / h : 1); break; }
+    p = { ...p }; return mirror ? mirrorPose(p) : p;
+  }
+  const endPose = (item, prevEnd) => { const mv = MOVES[item.name]; if (mv.freeze) return prevEnd || full({}); const p = poseOf(item.name, mv.len, item.mirror); p.spin %= 360; return p; };
+  const startPose = item => MOVES[item.name].freeze ? null : poseOf(item.name, 0, item.mirror);
   let usesKey = '', usesVal = false;
   function uses(notes) {
     const vals = Object.values(notes || {}).join('\n'); if (vals === usesKey) return usesVal;
     usesKey = vals; usesVal = Object.values(notes || {}).some(t => plan(String(t)).length > 0); return usesVal;
   }
+  // standing between moves: a light bounce on the beat and a weight shift, so the dancers stay alive
+  function groove(beat, amt) {
+    const b = full({}); if (amt <= 0) return b; const ph = beat * Math.PI * 2;
+    b.dy = -0.07 * amt * (1 - Math.cos(ph)) / 2; b.dx = 0.07 * amt * Math.sin(ph / 2); b.tilt = 2.5 * amt * Math.sin(ph / 2);
+    const k = 7 * amt * (1 - Math.cos(ph)) / 2; b.lh = [BASE.lh[0], BASE.lh[1], k]; b.rh = [BASE.rh[0], BASE.rh[1], k];
+    b.la = [BASE.la[0] + 6 * amt * Math.sin(ph / 2), BASE.la[1], BASE.la[2] + 8 * amt]; b.ra = [BASE.ra[0] - 6 * amt * Math.sin(ph / 2), BASE.ra[1], BASE.ra[2] + 8 * amt];
+    return b;
+  }
+  const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
   function at(notes, phrase, within, per) {
     per = per || 8; if (!notes || !uses(notes)) return null;
-    const P = plan(notes[phrase], per), B = full({});
+    const P = plan(notes[phrase], per), nextP = plan(notes[phrase + 1], per);
     const prevP = plan(notes[phrase - 1], per), prevLast = prevP.length ? prevP[prevP.length - 1] : null;
     let carry = prevLast && prevLast.start + prevLast.len >= per ? endPose(prevLast) : null;   // a move that ran to the end of the last 8-count
     let lastEnd = carry ? 0 : -9, lastPose = carry;
     for (let i = 0; i < P.length; i++) {
       const it = P[i], mv = MOVES[it.name];
-      if (within < it.start) break;
+      if (within < it.start) {
+        // between moves: flow from the last move's end pose into the next move's first pose, grooving on the way
+        const gap = it.start - Math.max(lastEnd, 0), into = within - Math.max(lastEnd, 0), to = startPose(it) || full({});
+        if (lastPose && gap <= 1.01) return mix(lastPose, to, smooth(into / gap));
+        const idle = groove(within, 1);
+        if (lastPose && into < 0.75) return mix(lastPose, idle, smooth(into / 0.75));
+        const left = it.start - within; return left < 0.6 ? mix(idle, to, smooth(1 - left / 0.6)) : idle;
+      }
       if (within < it.start + it.len) {
-        if (mv.freeze) return lastPose || B;
-        const reps = mv.keys && it.len >= mv.len * 2 ? Math.round(it.len / mv.len) : 1, span = it.len / reps, into = (within - it.start) % span;
-        const tl = into * (mv.len / span); let p = poseOf(it.name, tl);
-        const from = lastEnd >= it.start - 0.01 ? lastPose : null, k = (within - it.start) / Math.min(0.25, it.len * 0.25);
-        if (from && k < 1) p = mix(from, p, ease(k));
+        if (mv.freeze) return lastPose || groove(within, 1);
+        const reps = mv.keys && cyclic(it.name) && it.len >= mv.len * 2 ? Math.round(it.len / mv.len) : 1, span = it.len / reps, into = (within - it.start) % span;
+        let p = poseOf(it.name, into * (mv.len / span), it.mirror);
+        // blend out of what came before over the first part of the move
+        const from = lastEnd >= it.start - 0.01 ? lastPose : null, win = Math.min(0.5, it.len * 0.4), k = (within - it.start) / win;
+        if (from && k < 1) { if (MOVES[it.name].keys && Math.abs(p.spin) < 1) from.spin = from.spin % 360; p = mix(from, p, smooth(k)); }
         return p;
       }
       lastPose = endPose(it, lastPose); lastEnd = it.start + it.len;
     }
-    if (lastPose && within - lastEnd < 0.35) return mix(lastPose, B, ease(Math.max(0, within - lastEnd) / 0.35));   // ease back to standing
-    return B;
+    // after the last move of the 8-count: flow into the next 8-count's first move, or settle into the groove
+    const nx = nextP[0], since = within - Math.max(lastEnd, 0);
+    if (nx && nx.start === 0 && !MOVES[nx.name].freeze && lastPose && per - lastEnd <= 1.01) return mix(lastPose, startPose(nx), smooth(since / Math.max(0.01, per - lastEnd)));
+    const idle = groove(within, 1);
+    if (lastPose && since < 0.75) return mix(lastPose, idle, smooth(since / 0.75));
+    if (nx && nx.start === 0 && !MOVES[nx.name].freeze && per - within < 0.6) return mix(idle, startPose(nx), smooth(1 - (per - within) / 0.6));
+    return idle;
   }
 
   // ---------- the figure ----------
@@ -192,7 +259,7 @@
   function figure(pose) {
     return (c, a) => {
       const p = pose, r0 = a.deg * D2R, F0 = [Math.sin(r0), -Math.cos(r0)], L0 = [-F0[1], F0[0]];
-      const r = (a.deg - p.spin) * D2R, F = [Math.sin(r), -Math.cos(r)], L = [-F[1], F[0]];
+      const turnTo = ((a.deg - p.face) % 360 + 540) % 360 - 180, r = (a.deg - p.spin - p.fw * turnTo) * D2R, F = [Math.sin(r), -Math.cos(r)], L = [-F[1], F[0]];
       const bx = a.q[0] + p.dx * L0[0], by = a.q[1] + p.dx * L0[1];
       const W = v => [bx + v[0] * L[0] + v[2] * F[0], v[1], by + v[0] * L[1] + v[2] * F[1]];
       const P = v => { const w = W(v); return a.pr(w[0], w[1], w[2]); };
