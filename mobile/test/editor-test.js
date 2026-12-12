@@ -7,7 +7,7 @@ const path = require('path'), http = require('http'), fs = require('fs'), os = r
 const JSZip = require('jszip');
 
 const www = path.join(__dirname, '..', 'www'), shots = process.argv[2];
-const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/woff2', '.txt':'text/plain' };
+const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.woff2':'font/woff2', '.txt':'text/plain' };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wbedit-'));
 
 // A 40-second song at 120 BPM: 2 quiet 8-counts (a click on 1 and 5), then a full beat.

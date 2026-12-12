@@ -12,36 +12,36 @@
   'use strict';
   const CSS = `
 .spl{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;
-  background:radial-gradient(120% 90% at 20% 0%, #2A2440 0%, #1C1D33 55%, #141526 100%);
-  color:#F2F1F8;font-family:"Inter",system-ui,sans-serif;transition:opacity .35s ease;-webkit-user-select:none;user-select:none}
+  background:radial-gradient(60% 50% at 100% 0%, rgba(232,80,138,.16), transparent 70%), radial-gradient(55% 45% at 0% 100%, rgba(25,167,188,.14), transparent 70%), #0E1119;
+  color:#EEF0F6;font-family:"Inter",system-ui,sans-serif;transition:opacity .35s ease;-webkit-user-select:none;user-select:none}
 .spl.out{opacity:0;pointer-events:none}
 .spl-card{width:min(420px,100%);display:flex;flex-direction:column;gap:18px}
 .spl-brand{display:flex;align-items:center;gap:14px}
 .spl-logo{width:60px;height:60px;flex:none;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
 .spl-logo svg{width:100%;height:100%;display:block}
-.spl-title{font-family:"Archivo","Arial Narrow",system-ui,sans-serif;font-stretch:118%;font-weight:850;text-transform:uppercase;font-size:21px;letter-spacing:.02em;line-height:1.1}
-.spl-title b{background:linear-gradient(90deg,#F7C545,#F0883A);-webkit-background-clip:text;background-clip:text;color:transparent}
-.spl-sub{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:#A9A8C6;margin-top:3px}
+.spl-title{font-family:"Archivo","Arial Narrow",system-ui,sans-serif;font-stretch:118%;font-weight:850;font-size:22px;letter-spacing:-.01em;line-height:1.1}
+.spl-title b{font-weight:inherit}
+.spl-sub{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:#8A91A6;margin-top:3px}
 .spl-now{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px}
 .spl-now span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.spl-pct{font-variant-numeric:tabular-nums;color:#A9A8C6;font-size:13px}
-.spl-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
-.spl-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#F7C545,#F0883A);transition:width .3s ease}
+.spl-pct{font-variant-numeric:tabular-nums;color:#8A91A6;font-size:13px}
+.spl-bar{height:6px;border-radius:99px;background:#1e2433;overflow:hidden}
+.spl-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#19A7BC,#E8508A 60%,#F2C200);transition:width .3s ease}
 .spl-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13px}
-.spl-steps li{display:flex;align-items:center;gap:10px;color:#A9A8C6;transition:color .2s}
+.spl-steps li{display:flex;align-items:center;gap:10px;color:#8A91A6;transition:color .2s}
 .spl-steps li i{width:16px;height:16px;flex:none;border-radius:50%;border:1.5px solid rgba(255,255,255,.22);position:relative}
-.spl-steps li.on{color:#F2F1F8}
-.spl-steps li.on i{border-color:#F6BE3E;border-right-color:transparent;animation:splspin .8s linear infinite}
-.spl-steps li.ok{color:#F2F1F8}
-.spl-steps li.ok i{border-color:#6FD58E;background:#6FD58E}
-.spl-steps li.ok i::after{content:"";position:absolute;left:4.5px;top:1.5px;width:4px;height:8px;border:solid #15162A;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.spl-steps li em{font-style:normal;margin-left:auto;font-size:12px;color:#A9A8C6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
-.spl-err{font-size:13px;color:#FF7A8C}
-.spl-ver{font-size:11px;color:#A9A8C6;opacity:.7;text-align:center}
+.spl-steps li.on{color:#EEF0F6}
+.spl-steps li.on i{border-color:#F2C200;border-right-color:transparent;animation:splspin .8s linear infinite}
+.spl-steps li.ok{color:#EEF0F6}
+.spl-steps li.ok i{border-color:#45A852;background:#45A852}
+.spl-steps li.ok i::after{content:"";position:absolute;left:4.5px;top:1.5px;width:4px;height:8px;border:solid #06120a;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.spl-steps li em{font-style:normal;margin-left:auto;font-size:12px;color:#8A91A6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.spl-err{font-size:13px;color:#FF8A7A}
+.spl-ver{font-size:11px;color:#8A91A6;opacity:.7;text-align:center}
 @keyframes splspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.spl-steps li.on i{animation:none}.spl-fill,.spl{transition:none}}`;
   // the app icon (build/icon.png), drawn as SVG so it needs no file
-  const LOGO = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="16" y="16" width="480" height="480" rx="100" fill="#1A1F33"/><g transform="rotate(-5 256 256)"><rect x="92" y="142" width="248" height="58" rx="9" fill="#F4C200"/><rect x="158" y="232" width="262" height="58" rx="9" fill="#E8528A"/><rect x="110" y="322" width="246" height="58" rx="9" fill="#1BA8BC"/></g><circle cx="392" cy="138" r="34" fill="#F2F3F8"/></svg>';
+  const LOGO = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="16" y="16" width="480" height="480" rx="100" fill="#1A1F33"/><g transform="rotate(-5 256 256)"><rect x="92" y="142" width="248" height="58" rx="9" fill="#F4C200"/><rect x="158" y="232" width="262" height="58" rx="9" fill="#E8528A"/><rect x="110" y="322" width="246" height="58" rx="9" fill="#1BA8BC"/></g><circle cx="404" cy="82" r="19" fill="#F2F3F8"/><circle cx="362" cy="124" r="19" fill="#F2F3F8"/><circle cx="446" cy="124" r="19" fill="#F2F3F8"/><circle cx="404" cy="166" r="19" fill="#F2F3F8"/></svg>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function show(host, o) {

@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const xc = path.join(__dirname, '..', 'ios', 'App', 'App', 'Assets.xcassets');
 const BG = '#191E33';
-const mark = `<g transform="rotate(-6 256 256)"><rect x="96" y="132" width="250" height="58" rx="6" fill="#F2C200"/><rect x="150" y="226" width="270" height="58" rx="6" fill="#E8508A"/><rect x="96" y="320" width="250" height="58" rx="6" fill="#19A7BC"/></g><circle cx="392" cy="138" r="34" fill="#F3F4FA"/>`;
+const mark = `<g transform="rotate(-6 256 256)"><rect x="96" y="132" width="250" height="58" rx="6" fill="#F2C200"/><rect x="150" y="226" width="270" height="58" rx="6" fill="#E8508A"/><rect x="96" y="320" width="250" height="58" rx="6" fill="#19A7BC"/></g><circle cx="404" cy="82" r="19" fill="#F3F4FA"/><circle cx="362" cy="124" r="19" fill="#F3F4FA"/><circle cx="446" cy="124" r="19" fill="#F3F4FA"/><circle cx="404" cy="166" r="19" fill="#F3F4FA"/>`;
 const page = (w, h, body) => `<html><body style="margin:0"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${body}</svg></body></html>`;
 (async () => {
   const b = await chromium.launch();

@@ -4,7 +4,7 @@ Tags: dance, choreography, formations, music, rehearsal
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,9 @@ Options: `open="no"` hides the "Open a .dance file" button, `width="480"` sets t
 To include the music, save the share file in Choreographers Workbook with "Everything, including music and video". Only post music and video you have the right to share.
 
 == Changelog ==
+
+= 0.12.0 =
+* New look to match Recital Show Player: dark booth background, flat panels, indigo accent and the spike-tape colours.
 
 = 0.11.0 =
 * Every move in the Dance moves list is acted out in 3D, including facings ("Face back"), quarter and half turns, travelling, "repeat" and "other side".
