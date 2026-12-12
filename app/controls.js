@@ -1,8 +1,8 @@
 /* Plugin-style controls shared by the desktop app (app/controls.js) and the phone app (mobile/www/controls.js;
-   npm run sync-core), in the look of the Streaming Idiot VST plugins.
+   npm run sync-core), in the look of Recital Show Player.
 
    SControls.knob(seg): turns a row of speed buttons (a .seg of radio buttons with labels) into a round knob with a
-   gold arc. The radio buttons stay underneath and do the work, so everything that reads or clicks them keeps
+   indigo arc. The radio buttons stay underneath and do the work, so everything that reads or clicks them keeps
    working; their labels sit around the dial as the stops. Drag the knob up or down, scroll it, or use the arrow
    keys; or click a stop. */
 (function (root) {
@@ -21,9 +21,9 @@
     dial.className = 'knob-dial'; dial.tabIndex = 0; dial.setAttribute('role', 'slider');
     dial.setAttribute('aria-label', seg.getAttribute('aria-label') || 'Speed'); dial.setAttribute('aria-valuemin', '0'); dial.setAttribute('aria-valuemax', String(n - 1));
     dial.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs>
-        <radialGradient id="${id}b" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#6E7099"/><stop offset=".7" stop-color="#2C2D4A"/><stop offset="1" stop-color="#1B1C30"/></radialGradient>
-        <linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FD6E4"/><stop offset=".55" stop-color="#9C8CC0"/><stop offset="1" stop-color="#E7A0A6"/></linearGradient>
-        <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F7C545"/><stop offset="1" stop-color="#F0883A"/></linearGradient></defs>
+        <radialGradient id="${id}b" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#4A5370"/><stop offset=".7" stop-color="#202636"/><stop offset="1" stop-color="#161A25"/></radialGradient>
+        <linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A4157"/><stop offset="1" stop-color="#202636"/></linearGradient>
+        <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A9A4FF"/><stop offset="1" stop-color="#8F89FF"/></linearGradient></defs>
       <path d="${arc(A0, A1)}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5" stroke-linecap="round"/>
       <path class="k-val" fill="none" stroke="url(#${id}g)" stroke-width="5" stroke-linecap="round"/>
       <circle cx="50" cy="50" r="31" fill="url(#${id}b)" stroke="rgba(0,0,0,.45)" stroke-width="1"/>

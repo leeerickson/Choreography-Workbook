@@ -1,127 +1,81 @@
-/* Streaming Idiot plugin look, shared by the desktop app (app/theme.css) and the phone app and WordPress player
-   (mobile/www/theme.css; copied by `npm run sync-core`). Matches the Streaming Idiot VST plugins: a deep navy to
-   plum background, glassy navy panels with soft light rims, gold-to-orange accents and pill switches.
-   It loads after each app's own styles and only changes their look, never their layout. */
-:root:root:root{
-  --si-bg1:#1C1D33; --si-bg2:#2A2440; --si-bg3:#3C2C38;
-  --si-glass:rgba(34,35,58,.86); --si-glass2:rgba(23,24,41,.92); --si-rim:rgba(178,176,214,.30); --si-rim2:rgba(255,255,255,.07);
-  --si-well:#15162A; --si-gold:#F6BE3E; --si-orange:#F0883A; --si-grad:linear-gradient(90deg, #F7C545, #F0883A);
-  --bg:#1F2036; --surface:#25263E; --surface-2:#30314E; --ink:#F2F1F8; --muted:#A9A8C6; --line:rgba(255,255,255,.13);
-  --accent:#F5B335; --accent-ink:#1B1C2E; --warn:#FF7A8C; --warn-bg:rgba(255,122,140,.14); --ok:#6FD58E;
-  --stage:#17182B; --stage-ink:#F3F2FA; --stage-muted:#A3A2C2;
-  --floor:#1E1F35; --floor-line:#35375A; --floor-ink:#ECEBF6; --floor-muted:#9A99BC;
-  --tape-1:#F6BE3E; --tape-2:#F0883A; --tape-3:#5FC8D8; --tape-4:#7AD08B; --tape-5:#E86A9A; --tape-6:#A88BF7;
+/* Recital Show Player look, shared by the desktop app (app/theme.css) and the phone app and WordPress player
+   (mobile/www/theme.css; copied by `npm run sync-core`). Same as the Show Player's standard theme: a dark booth
+   background, flat panels with thin lines, Archivo headings, Inter text, JetBrains Mono numbers, an indigo accent
+   and the spike-tape colours. It loads after each app's own styles and only changes their look, never their layout.
+   A light look is still there when the app asks for it (data-theme="light"). */
+:root:root:root:not([data-theme="light"]){
+  --bg:#0E1119; --surface:#161A25; --surface-2:#202636; --ink:#E9ECF5; --muted:#97A0B8; --line:#2B3246;
+  --accent:#8F89FF; --accent-ink:#0D0F1E; --warn:#FF8A7A; --warn-bg:#3A1D1D; --ok:#6FD58E; --amber:#F5B83D;
+  --stage:#080B14; --stage-ink:#F3F4FA; --stage-muted:#9CA3BF;
+  --floor:#1B2030; --floor-line:#323950; --floor-ink:#E9EBF4; --floor-muted:#8F97B3;
+  --tape-1:#F2C200; --tape-2:#E8508A; --tape-3:#19A7BC; --tape-4:#45A852; --tape-5:#F07B24; --tape-6:#9A6BF7;
   color-scheme:dark;
 }
-html{background:var(--si-bg1)}
-body{background:
-  radial-gradient(1200px 700px at 8% -10%, rgba(76,78,130,.35), transparent 60%),
-  radial-gradient(900px 700px at 105% 110%, rgba(150,96,70,.32), transparent 60%),
-  linear-gradient(160deg, var(--si-bg1) 0%, var(--si-bg2) 55%, var(--si-bg3) 100%) fixed;
-  color:var(--ink); min-height:100vh}
+html{background:var(--bg)}
+body{background:var(--bg); color:var(--ink)}
 
-/* glass panels with a light rim and a soft diagonal sheen */
-.panel,.card,.repeatbar,.floor-wrap,.floor,.stage,.timeline,.notecard{
-  background:linear-gradient(160deg, var(--si-glass), var(--si-glass2)); border:1.5px solid var(--si-rim);
-  box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 10px 28px rgba(6,6,18,.45), inset 0 1px 0 var(--si-rim2); border-radius:18px}
-.panel,.card,.floor-wrap,.stage{position:relative; overflow:hidden}
-.panel::after,.card::after,.floor-wrap::after,.stage::after{content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
-  background:linear-gradient(115deg, transparent 0 42%, rgba(255,255,255,.035) 42% 52%, transparent 52%)}
-.stage{background:radial-gradient(120% 120% at 30% 20%, #23243F, #14152A)}
-.floor-wrap,.floor{background:linear-gradient(170deg, #1E1F36, #15162A)}
-.card:hover{border-color:rgba(246,190,62,.45)}
-.timeline{border-radius:14px; background:#1A1B30}
+/* panels and cards: flat, thin line, 12px corners */
+.panel,.card,.notecard{background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:none}
+.card:hover{border-color:var(--muted)}
+.stage{background:var(--stage); border-radius:12px}
+.floor-wrap,.floor{background:var(--floor)}
+.timeline{border-radius:10px}
 
-/* phone: bottom sheets, the editing toolbar, the export sheet */
-.sheet-back{background:rgba(8,8,20,.6)}
-.sheet-back .sheet{background:linear-gradient(170deg, #26274A, #191A30); border:1.5px solid var(--si-rim); border-bottom:none; box-shadow:0 -10px 30px rgba(0,0,0,.45)}
-.sheet-back .sheet-head{background:#25264A}
-.editbar{background:rgba(22,23,40,.94); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-top:1.5px solid var(--si-rim)}
+/* phone: bottom sheets, the editing toolbar */
+.sheet-back{background:rgba(5,7,12,.6)}
+.sheet-back .sheet{background:var(--surface); border:1px solid var(--line); border-bottom:none; box-shadow:0 -10px 30px rgba(0,0,0,.45)}
+.sheet-back .sheet-head{background:var(--surface-2)}
+.editbar{background:color-mix(in srgb, var(--surface) 94%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-top:1px solid var(--line)}
 .editbar button{color:var(--ink)} .editbar button span{color:var(--muted)}
-.sitem,.wl button{background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.12)}
-.estrip button.on{border-color:var(--si-gold); box-shadow:inset 0 0 0 1px var(--si-gold), 0 0 12px rgba(246,190,62,.25)}
-.xbar{background:var(--si-well)} .xbar i{background:var(--si-grad)}
-.note-edit{background:var(--si-well); border-color:rgba(246,190,62,.45)}
+.estrip button.on{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+.xbar i{background:var(--accent)}
+.note-edit{border-color:var(--accent)}
 
-/* type */
-h1,h2,.lib-head h1,.floor-title,.brand-name{color:var(--ink)}
+/* type: Archivo headings in capitals, like the Show Player's panel titles */
+h1,.lib-head h1,.floor-title{color:var(--ink)}
 .label,h2{color:var(--muted)}
-.panel-head h2,.card-head h2{color:#D9D7EC}
-.muted{color:var(--muted)}
+.panel-head h2,.card-head h2{color:var(--muted)}
 
-/* buttons */
-.btn{background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); color:var(--ink); border-radius:12px; transition:border-color .15s, background .15s}
-.btn:hover{border-color:rgba(246,190,62,.55); background:rgba(255,255,255,.09)}
-.btn.primary,.play,.loopchip{background:var(--si-grad); color:var(--accent-ink); border-color:transparent; box-shadow:0 4px 14px rgba(240,136,58,.28); font-weight:650}
-.btn.primary:hover{filter:brightness(1.06)}
-.btn[aria-pressed="true"]{background:var(--si-grad); color:var(--accent-ink); border-color:transparent}
-.btn.danger{color:var(--warn)}
-.icon-btn,.back{background:radial-gradient(circle at 35% 30%, #3A3B5E, #1D1E34); border:1.5px solid var(--si-rim); color:var(--ink); box-shadow:0 3px 10px rgba(0,0,0,.35)}
-.play{box-shadow:0 0 0 4px rgba(246,190,62,.16), 0 6px 18px rgba(240,136,58,.35)}
-.x{color:var(--muted)}
+/* buttons: 8px corners, primary in the indigo accent, on/off buttons tinted when on */
+.btn{border-radius:8px}
+.btn.primary,.play,.loopchip{background:var(--accent); color:var(--accent-ink); border-color:transparent; font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn[aria-pressed="true"]{background:color-mix(in srgb, var(--accent) 22%, var(--surface)); color:var(--ink); border-color:var(--accent)}
+.icon-btn,.back{background:var(--surface-2); border:1px solid var(--line); color:var(--ink)}
+.play{box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent)}
 
-/* fields: dark wells; drop-downs as pills like the preset menu */
-input[type="text"],input[type="number"],textarea,select,.ptitle:hover,.ptitle:focus,.sitem input[type="number"]{
-  background:var(--si-well); border:1px solid rgba(255,255,255,.14); color:var(--ink); border-radius:10px}
-select{border-radius:999px; padding-right:30px; -webkit-appearance:none; appearance:none;
-  background:var(--si-well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F6BE3E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center}
-select option{background:#1F2036; color:var(--ink)}
-input::placeholder,textarea::placeholder{color:#7F7EA0}
-:focus-visible{outline:2px solid var(--si-gold); outline-offset:2px}
+/* fields: dark wells, accent-coloured ticks and sliders */
+input[type="text"],input[type="number"],textarea,select{background:var(--surface-2); border:1px solid var(--line); color:var(--ink); border-radius:7px}
+input[type="checkbox"],input[type="radio"],input[type="range"]{accent-color:var(--accent)}
+select option{background:var(--surface); color:var(--ink)}
+input.ptitle,.ptitle{background:transparent; border-color:transparent}
+input.ptitle:hover,input.ptitle:focus,.ptitle:hover,.ptitle:focus{background:var(--surface-2); border-color:var(--line)}
 
-/* checkboxes become pill switches like "Tempo Sync" */
-input[type="checkbox"]{-webkit-appearance:none; appearance:none; flex:0 0 auto; width:36px; height:20px; border-radius:999px; margin:0; cursor:pointer; position:relative; vertical-align:middle;
-  background:#34355A; border:1px solid rgba(255,255,255,.14); box-shadow:inset 0 1px 3px rgba(0,0,0,.5); transition:background .15s}
-input[type="checkbox"]::before{content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; transition:left .15s;
-  background:repeating-linear-gradient(90deg, #C9C8DA 0 1px, #F4F3FA 1px 3px); box-shadow:0 1px 3px rgba(0,0,0,.45)}
-input[type="checkbox"]:checked{background:var(--si-grad); border-color:transparent}
-input[type="checkbox"]:checked::before{left:18px}
-input[type="radio"]{accent-color:var(--si-gold)}
-
-/* segmented speed control and tabs */
-.seg{background:var(--si-well); border:1px solid rgba(255,255,255,.12); border-radius:999px; overflow:hidden}
-.seg label{border-left-color:rgba(255,255,255,.08); color:var(--muted)}
-.seg input:checked + label{background:var(--si-grad); color:var(--accent-ink); font-weight:700}
-.tabs{border-bottom-color:rgba(255,255,255,.1)}
-.tab{color:var(--muted)}
-.tab[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--si-gold); text-shadow:0 0 18px rgba(246,190,62,.35)}
-.view-toggle{border-color:rgba(255,255,255,.14); border-radius:999px; background:var(--si-well)}
-.view-toggle button[aria-pressed="true"]{background:var(--si-grad); color:var(--accent-ink); font-weight:650}
+/* segmented controls and tabs: underline tabs like the Show Player's playlist tabs */
+.seg input:checked + label{background:var(--accent); color:var(--accent-ink)}
+.tab[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--accent)}
+.view-toggle button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink)}
 
 /* banners, chips, toasts */
-.banner{background:linear-gradient(90deg, rgba(246,190,62,.16), rgba(240,136,58,.10)); border:1px solid rgba(246,190,62,.35); color:var(--ink)}
-.chiptag{background:rgba(255,255,255,.08); color:var(--muted)}
+.banner{background:var(--surface-2); border:1px solid var(--line); color:var(--ink)}
+.chiptag{background:var(--surface-2); color:var(--muted)}
 .chiptag.warn,.tag{background:var(--warn-bg); color:var(--warn)}
-.toast{background:#2C2D4A; color:var(--ink); border:1px solid var(--si-rim); box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.pill{background:rgba(255,255,255,.08); color:var(--muted)} .pill.warn{background:var(--warn-bg); color:var(--warn)}
+.toast{background:var(--surface-2); color:var(--ink); border:1px solid var(--line); border-left:3px solid var(--accent); box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.pill{background:var(--surface-2); color:var(--muted)} .pill.warn{background:var(--warn-bg); color:var(--warn)}
 
-/* the big count glows like the plugin's display */
-.cd-count{color:#FFF; text-shadow:0 0 28px rgba(246,190,62,.25)}
-.cd-beats i.on{box-shadow:0 0 10px var(--cur-tape, var(--si-gold))}
-.countoff{color:var(--si-gold); text-shadow:0 0 40px rgba(246,190,62,.45)}
+/* the big count */
+.cd-count{color:var(--ink)}
+.cd-beats i.on{box-shadow:0 0 8px var(--cur-tape, var(--accent))}
+.countoff{color:var(--tape-1)}
 
-/* the logo: an orange tile with the tape marks and speed lines, and "by Streaming Idiot" */
-.brand-mark{position:relative; width:46px; height:46px; border-radius:12px; display:grid; align-content:center; justify-items:center; gap:4px; flex:0 0 auto;
-  background:linear-gradient(145deg, #F9C14B, #F07C35 70%, #E8603A); box-shadow:0 6px 16px rgba(240,124,53,.35), inset 0 1px 0 rgba(255,255,255,.45)}
-.brand-mark::before{content:""; position:absolute; right:100%; top:13px; width:18px; height:20px; margin-right:4px; border-radius:2px;
-  background:repeating-linear-gradient(180deg, rgba(246,190,62,.65) 0 3px, transparent 3px 8px); -webkit-mask:linear-gradient(90deg, transparent, #000); mask:linear-gradient(90deg, transparent, #000)}
-.brand-mark span{width:24px!important; height:5px!important; border-radius:2px!important; margin:0!important; background:#fff!important; opacity:.95}
-.brand-mark span:nth-child(2){margin-left:6px!important; opacity:.8}
-.brand-mark span:nth-child(3){opacity:.65}
-.brand-name,#libView .top-title{font-family:var(--f-display); font-stretch:118%; font-weight:850; letter-spacing:.02em; text-transform:uppercase}
-.brand-name .hl,#libView .top-title .hl{background:var(--si-grad); -webkit-background-clip:text; background-clip:text; color:transparent}
-.si-by{display:block; font:700 9.5px var(--f-body); letter-spacing:.22em; text-transform:uppercase; color:#B9B7D6; margin-top:2px}
-.brand{padding-left:22px}
+/* the logo: the Show Player's three spike-tape strips, the name in Archivo, "by Streaming Idiot" underneath */
+.brand-name,#libView .top-title{font-family:var(--f-display); font-stretch:118%; font-weight:850}
+.brand-name .hl,#libView .top-title .hl{color:inherit}
+.si-by{display:block; font:600 10.5px var(--f-body); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); margin-top:2px}
 
 /* scrollbars */
-*{scrollbar-color:#4A4B70 transparent}
-::-webkit-scrollbar{width:10px; height:10px} ::-webkit-scrollbar-thumb{background:#3E3F62; border-radius:8px; border:2px solid transparent; background-clip:padding-box}
-
-/* small fixes: room for the logo's speed lines; drop-down arrows inside phone panels; the song title reads as text */
-#libView .top{padding-left:22px}
-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F6BE3E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")!important; background-repeat:no-repeat!important; background-position:right 12px center!important; padding-right:30px!important}
-.ptitle{background:transparent; border-color:transparent}
-.ptitle:hover,.ptitle:focus{background:var(--si-well); border-color:rgba(255,255,255,.14)}
+*{scrollbar-color:var(--line) transparent}
+::-webkit-scrollbar{width:10px; height:10px} ::-webkit-scrollbar-thumb{background:var(--line); border-radius:8px; border:2px solid transparent; background-clip:padding-box}
 
 /* ---------- icons ---------- */
 .ic{width:1.15em; height:1.15em; flex:0 0 auto; vertical-align:-.18em}
@@ -130,35 +84,17 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .tab .ic{margin-right:7px; width:16px; height:16px}
 .editbar button .ic{width:21px; height:21px; margin:0 auto 1px}
 .take .btn .ic{width:15px; height:15px}
-
-/* ---------- on/off buttons as plugin switches (Count-off, Clicks, Loop, Mirror…) ---------- */
-.btn[aria-pressed]:not(#editBtn){gap:8px}
-.btn[aria-pressed]:not(#editBtn)::after{content:""; order:-1; flex:0 0 auto; width:28px; height:15px; border-radius:999px;
-  background:radial-gradient(circle at 7.5px 50%, #F4F3FA 0 5px, transparent 5.6px), #34355A; box-shadow:inset 0 1px 3px rgba(0,0,0,.55); transition:background .15s}
-.btn[aria-pressed="true"]:not(#editBtn){background:rgba(246,190,62,.10); color:var(--ink); border-color:rgba(246,190,62,.45); box-shadow:none}
-.btn[aria-pressed="true"]:not(#editBtn)::after{background:radial-gradient(circle at 20.5px 50%, #fff 0 5px, transparent 5.6px), var(--si-grad)}
-.btn[aria-pressed]:not(#editBtn) .ic{order:-2}
-
-/* ---------- plugin-style tabs (desktop) ---------- */
-.tabs{display:inline-flex; gap:3px; padding:4px; border:1.5px solid var(--si-rim); border-radius:999px; background:var(--si-well); box-shadow:inset 0 1px 4px rgba(0,0,0,.5); margin-bottom:16px; max-width:100%}
-.tab{display:inline-flex; align-items:center; border:none!important; border-radius:999px; padding:8px 16px; color:var(--muted)}
-.tab:hover{color:var(--ink); background:rgba(255,255,255,.05)}
-.tab[aria-selected="true"]{background:var(--si-grad); color:var(--accent-ink); text-shadow:none; box-shadow:0 3px 12px rgba(240,136,58,.3)}
+.tab{display:inline-flex; align-items:center}
 
 /* ---------- the speed knob ---------- */
 .seg.knob-seg{position:relative; display:block; flex:0 0 auto; width:var(--kbox); height:var(--kbox); border:none; background:none; border-radius:0; overflow:visible}
 .knob-seg .knob-dial{position:absolute; left:50%; top:50%; width:var(--ksize); height:var(--ksize); transform:translate(-50%,-50%); border-radius:50%; cursor:ns-resize; touch-action:none;
-  filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+  filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
 .knob-seg .knob-dial svg{display:block; width:100%; height:100%}
-.knob-seg .knob-dial:focus-visible{outline:2px solid var(--si-gold); outline-offset:3px}
+.knob-seg .knob-dial:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
 .seg.knob-seg label{position:absolute; transform:translate(-50%,-50%); padding:1px 3px; border:none!important; border-radius:6px; background:none!important;
   font:600 10.5px var(--f-mono); color:var(--muted); line-height:1.2; white-space:nowrap; flex:none}
 .seg.knob-seg label:hover{color:var(--ink)}
-.seg.knob-seg input:checked + label{background:none!important; color:var(--si-gold); text-shadow:0 0 10px rgba(246,190,62,.5)}
+.seg.knob-seg input:checked + label{background:none!important; color:var(--accent)}
 .speedrow{flex-wrap:nowrap!important; align-items:center}
 .speed-btns{display:flex; flex-wrap:wrap; gap:8px; align-content:center; min-width:0}
-
-/* ---------- the count reads like the plugin's display ---------- */
-.cd-section{color:#E9E8F5}
-.cd-phrase{color:#B9B8D4}
-.stage{box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 10px 28px rgba(6,6,18,.45), inset 0 0 0 6px rgba(0,0,0,.18), inset 0 1px 0 var(--si-rim2)}

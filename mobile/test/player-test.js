@@ -10,7 +10,7 @@ const fs = require('fs');
 const www = path.join(__dirname, '..', 'www');
 const dance = process.argv[2] || path.join(__dirname, 'fixtures', 'spotlight.dance');
 const shots = process.argv[3];
-const types = { '.html':'text/html', '.js':'text/javascript', '.woff2':'font/woff2', '.txt':'text/plain' };
+const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.woff2':'font/woff2', '.txt':'text/plain' };
 
 (async () => {
   // Serve www/ over http, as the Android WebView does (IndexedDB needs a real origin).
