@@ -120,6 +120,8 @@ body.editing .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .estrip button.on{border-color:var(--tape-1); box-shadow:inset 0 0 0 1px var(--tape-1)}
 .estrip button small{display:block; font-family:var(--f-mono); color:var(--floor-muted); font-size:11px}
 .estrip button.add{border-style:dashed}
+.estrip button.skipped{border-style:dashed; opacity:.6} .estrip button.skipped b{text-decoration:line-through; font-weight:inherit}
+.equick button[aria-pressed="true"]{border-color:var(--tape-1); box-shadow:inset 0 0 0 1px var(--tape-1)}
 .note-edit{width:100%; resize:none; border:1px dashed var(--accent); border-radius:8px; padding:4px 6px; background:var(--surface); color:var(--ink); font:500 17px/1.3 var(--f-body)}
 .sheet{max-height:88vh; overflow:auto}
 .sheet-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; position:sticky; top:-18px; background:var(--surface); padding:4px 0 6px; z-index:1}
@@ -533,7 +535,7 @@ function demoProject(){
 // The fields of a number that come from a .dance file.
 function danceFields(s, fileName){
   const p = {title:s.title || (fileName || '').replace(/\.dance$/i,'') || 'Number', style:s.style || '', bpm:+s.bpm||120, offset:+s.offset||0, phrase:+s.phrase||8,
-    sections:Array.isArray(s.sections) && s.sections.length ? s.sections : [{name:'Song', start:1}], notes:s.notes||{}, dancers:s.dancers||[], formations:s.formations||[], props:Array.isArray(s.props) ? s.props : [],
+    sections:Array.isArray(s.sections) && s.sections.length ? s.sections : [{name:'Song', start:1}], notes:s.notes||{}, dancers:s.dancers||[], formations:s.formations||[], skipped:Array.isArray(s.skipped) ? s.skipped : [], props:Array.isArray(s.props) ? s.props : [],
     stage:s.stage && typeof s.stage === 'object' ? s.stage : undefined, peaks:s.peaks||null, audio:s.audio||null};
   p.formations.forEach(f => { f.props = f.props || {}; });
   return p;
@@ -623,7 +625,12 @@ async function renderLib(){
 
 /* ---------- counting ---------- */
 let cur = null;
-const UI = {rate:1, countoff:true, loop:null, counting:false, follow:'', view:'aud', duration:0, hasAudio:false, vidOn:true, hasVideo:false};
+Object.defineProperty(window, 'wbCur', {get: () => cur});   // lets the tests read the open number
+const UI = {rate:1, countoff:true, loop:null, counting:false, follow:'', view:'aud', duration:0, hasAudio:false, vidOn:true, hasVideo:false,
+  multi:[], picking:false, snap:1, guides:false, pairs:true, locked:false};
+// Formation tools remembered on this device: snap (1, 0.5 or 0 ft), guides, partners together, lock.
+try { const t = JSON.parse(localStorage.getItem('formTools') || '{}'); if ([0, 0.5, 1].includes(t.snap)) UI.snap = t.snap; UI.guides = !!t.guides; UI.pairs = t.pairs !== false; UI.locked = !!t.locked; } catch(_){}
+const saveTools = () => { try { localStorage.setItem('formTools', JSON.stringify({snap:UI.snap, guides:UI.guides, pairs:UI.pairs, locked:UI.locked})); } catch(_){} };
 const word = () => cur.phrase === 8 ? '8-count' : `${cur.phrase}-count`;
 const beatLen = () => 60 / cur.bpm;
 const beatAt = t => (t - cur.offset) / beatLen();
@@ -642,6 +649,8 @@ function beatLabel(b){ const ph = Math.floor(b/cur.phrase)+1, ct = ((b % cur.phr
 const travelStart = i => SC.travelStart(cur, i);
 const moveWindow = (i, id) => SC.moveWindow(cur, i, id);
 const stateAt = b => SC.stateAt(cur, b);
+// Every formation, including ones set aside with Skip (cur.skipped: they stay in the file but don't play).
+const allF = () => cur.formations.concat(cur.skipped || []);
 const isOn = SC.isOn, propMoved = SC.propMoved;
 const propsAt = S => SC.propsAt(cur, S);
 const spotText = (x, y) => SC.spotText(stg(), x, y);
@@ -682,6 +691,7 @@ function renderDyn(S){
   }
   const g = geo(), k = g.k, F = cur.formations, facing = SC.usesFacing(cur), ed = editable(S); let h = '<g pointer-events="none">', handle = '';
   const path = (i, id, r) => trimEnd(SC.pathPoints(cur, i, id, 24).map(q => g.toS(q[0], q[1])), r);
+  if (ed && (UI.guides || (gest && gest.hot))) h += SC.svgGuides(cur, g, S.pos, {rulers:UI.guides, hot:gest && gest.hot ? [gest.hot] : null, skip:gest && gest.group});
   if (ed && S.idx > 0){   // editing: everyone's path into this formation, and the curve handle for the selected dancer
     const prev = F[S.idx-1], c = F[S.idx];
     cur.dancers.forEach(d => { const a = prev.pos[d.id], z = c.pos[d.id]; if (!a || !z) return; const curved = !!(c.paths && c.paths[d.id]), [x1,y1] = g.toS(a[0],a[1]), [x2,y2] = g.toS(z[0],z[1]); if (Math.hypot(x2-x1, y2-y1) < 4 && !curved) return;
@@ -703,8 +713,9 @@ function renderDyn(S){
     h += `<g data-prop="${pr.id}" opacity="${dim?0.45:1}"><g transform="translate(${x} ${y}) rotate(${s.rot||0})">${pr.round ? `<ellipse rx="${w/2}" ry="${d/2}" fill="#B98B4E" stroke="${selP ? 'var(--floor-ink)' : '#F1DFBE'}" stroke-width="${selP ? 2 : .8}"/>` : `<rect x="${-w/2}" y="${-d/2}" width="${w}" height="${d}" rx="2" fill="#B98B4E" stroke="${selP ? 'var(--floor-ink)' : '#F1DFBE'}" stroke-width="${selP ? 2 : .8}" ${s.moving?'stroke-dasharray="2.5 1.5"':''}/>`}</g>`
       + `<text x="${x}" y="${y-half-3}" text-anchor="middle" font-family="Inter, sans-serif" font-size="7" font-weight="600" fill="#E9CFA0" pointer-events="none">${esc(pr.name)}</text>`
       + (mover ? `<text x="${x}" y="${y+half+9}" text-anchor="middle" font-family="Inter, sans-serif" font-size="7" fill="var(--floor-ink)" pointer-events="none">${esc(mover.name)} moves it</text>` : '') + `</g>`; });
+  h += `<g pointer-events="none">${SC.svgPartners(cur, g, S.pos)}</g>`;
   cur.dancers.forEach(d => { const p = S.pos[d.id]; if (!p) return; const [x,y] = g.toS(p[0],p[1]), dim = !editing && sel && sel !== d.id;
-    h += `<g data-id="${d.id}" opacity="${dim?0.3:1}"><circle cx="${x}" cy="${y}" r="18" fill="transparent"/>${warnNow.has(d.id) ? `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--warn)" stroke-width="2"/>` : ''}${d.id === sel ? `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--floor-ink)" stroke-width="1.8"/>` : ''}${facing || (editing && d.id === sel) ? SC.svgFacing(g, x, y, (S.face && S.face[d.id]) || 0, 11) : ''}<circle cx="${x}" cy="${y}" r="11" fill="${d.color}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/><text x="${x}" y="${y+3.6}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="10" fill="#fff" pointer-events="none">${esc(initials(d))}</text><text x="${x}" y="${y+21}" text-anchor="middle" font-family="Inter, sans-serif" font-size="7.5" fill="var(--floor-ink)" pointer-events="none">${esc(d.name)}</text></g>`; });
+    h += `<g data-id="${d.id}" opacity="${dim?0.3:1}"><circle cx="${x}" cy="${y}" r="18" fill="transparent"/>${editing && UI.multi.includes(d.id) ? `<circle cx="${x}" cy="${y}" r="15.5" fill="none" stroke="var(--tape-1)" stroke-width="2" stroke-dasharray="3 2"/>` : ''}${warnNow.has(d.id) ? `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--warn)" stroke-width="2"/>` : ''}${d.id === sel ? `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--floor-ink)" stroke-width="1.8"/>` : ''}${facing || (editing && d.id === sel) ? SC.svgFacing(g, x, y, (S.face && S.face[d.id]) || 0, 11) : ''}<circle cx="${x}" cy="${y}" r="11" fill="${d.color}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/><text x="${x}" y="${y+3.6}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="10" fill="#fff" pointer-events="none">${esc(initials(d))}</text><text x="${x}" y="${y+21}" text-anchor="middle" font-family="Inter, sans-serif" font-size="7.5" fill="var(--floor-ink)" pointer-events="none">${esc(d.name)}</text></g>`; });
   dg.innerHTML = h;
 }
 // 3D: swipe sideways to walk around the audience (up and down still scrolls the page); double-tap for the centre seat
@@ -1214,7 +1225,7 @@ const curBeat = () => beatAt(aud.currentTime || 0);
 const nowS = () => stateAt(curBeat());
 const shortBeat = b => { const ph = Math.floor(b/cur.phrase)+1, ct = ((b % cur.phrase)+cur.phrase)%cur.phrase + 1, i = sectionFor(ph); return `${i < 0 ? word() : cur.sections[i].name} ${i < 0 ? ph : ph - cur.sections[i].start + 1}:${ct}`; };
 const nameOfD = id => (cur.dancers.find(d => d.id === id) || {}).name || '';
-const editFields = p => ({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage});
+const editFields = p => ({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, skipped:p.skipped || [], props:p.props, stage:p.stage});
 
 function saveCur(){ if (!cur) return; cur.updated = Date.now(); clearTimeout(editSave); const p = cur; editSave = setTimeout(() => { editSave = null; putProject(p); }, 300); }
 function flushSave(){ if (editSave){ clearTimeout(editSave); editSave = null; if (cur) putProject(cur); } }
@@ -1228,6 +1239,7 @@ function afterChange(keepSheet){
   saveCur(); cur.formations.sort((a, b) => a.at - b.at); cur.sections.sort((a, b) => a.start - b.start); if (cur.sections.length) cur.sections[0].start = 1;
   if (UI.sel && !cur.dancers.some(d => d.id === UI.sel)) UI.sel = null;
   if (UI.selProp && !cur.props.some(p => p.id === UI.selProp)) UI.selProp = null;
+  UI.multi = UI.multi.filter(id => cur.dancers.some(d => d.id === id));
   UI.warn = SC.checkSpacing(cur, 2);
   $('pTitle').textContent = cur.title;
   const dots = $('cdBeats'); if (dots.children.length !== cur.phrase){ dots.innerHTML = ''; for (let i=0;i<cur.phrase;i++) dots.appendChild(document.createElement('i')); }
@@ -1243,7 +1255,7 @@ function setEditing(on){
   $('editBtn').setAttribute('aria-pressed', String(on)); $('editBtn').textContent = on ? 'Done' : 'Edit';
   $('editBar').hidden = !on; $('eTools').hidden = !on; $('noteEdit').hidden = !on; $('movesBtn').hidden = !on; $('noteNow').hidden = on; if (!on) SMoves.close();
   if (on){ stopCompare(); if (UI.rec) stopRec(); UI.view = UI.view === '3d' ? 'aud' : UI.view; document.querySelectorAll('.view-toggle button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === UI.view))); renderStatic(); }
-  else { UI.sel = null; UI.selProp = null; setZoom(1); flushSave(); $('eSheet').hidden = true; }
+  else { UI.sel = null; UI.selProp = null; UI.multi = []; UI.picking = false; setZoom(1); flushSave(); $('eSheet').hidden = true; }
   $('formCard').hidden = !cur.formations.length && !on;
   document.querySelector('.view-toggle [data-view="3d"]').disabled = on;
   placeFloor(); updateUndo(); lastPhrase = null; lastEditKey = ''; needDraw = true;
@@ -1276,11 +1288,25 @@ function setZoom(k, cx, cy){
   if (UI.editing) refreshEditUI();
 }
 function svgAt(cx, cy){ const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
-function feetAt(cx, cy, fine){
+const snapTo = (v, s) => s ? Math.round(v / s) * s : Math.round(v * 10) / 10;   // s = 0: free, to 0.1 ft
+// The spot under a finger, in feet. Dancers snap to the Snap setting (with Off they line up with the other dancers in
+// pos, leaving out skip); props (prop = true) to half a foot at most.
+function feetAt(cx, cy, prop, pos, skip){
   const q = svgAt(cx, cy), ST = stg(); let [x, y] = geo().fromS(q.x, q.y);
-  if (fine){ x = Math.round(x*2)/2; y = Math.round(y*2)/2; } else { x = Math.round(x); y = Math.round(y); }
+  const s = prop ? (UI.snap ? Math.min(UI.snap, 0.5) : 0) : UI.snap;
+  if (!s && !prop && pos) [x, y] = SC.magnet(pos, x, y, skip);
+  x = snapTo(x, s); y = snapTo(y, s);
   return [Math.max(-ST.w/2+1, Math.min(ST.w/2-1, x)), Math.max(1, Math.min(ST.d-1, y))];
 }
+// Who moves when this dancer is dragged: the picked group, plus partners while Partners together is on.
+function movers(id){ let ids = UI.multi.length > 1 && UI.multi.includes(id) ? UI.multi.slice() : [id]; if (UI.pairs) ids = SC.withPartners(cur, ids); return ids; }
+// Move a group so that dancer id lands on (x, y); everyone keeps their spacing and stays on the stage.
+function moveGroup(i, ids, id, x, y, start){
+  const F = cur.formations, f = F[i], s0 = start[id]; if (!s0){ moveDancer(f, F[i+1], id, x, y); return; }
+  const [dx, dy] = SC.clampGroupMove(stg(), ids.map(k => start[k]), x - s0[0], y - s0[1]);
+  ids.forEach(k => { const q = start[k]; if (q) moveDancer(f, F[i+1], k, Math.round((q[0]+dx)*100)/100, Math.round((q[1]+dy)*100)/100); });
+}
+const lockedToast = () => toast('The stage is locked. Tap the lock to move dancers and props.');
 function moveDancer(f, next, id, x, y){
   const old = f.pos[id];
   if (old){ const dx = (x - old[0])/2, dy = (y - old[1])/2; [f, next].forEach(ff => { const c = ff && ff.paths && ff.paths[id]; if (c) ff.paths[id] = [Math.round((c[0]+dx)*10)/10, Math.round((c[1]+dy)*10)/10]; }); }
@@ -1306,21 +1332,28 @@ svg.addEventListener('pointermove', e => {
     if (UI.zoom.k > 1){ const z = gest.z0, w = 400/z.k, h = 310/z.k, r = svg.getBoundingClientRect(), dx = (e.clientX-gest.x0)/r.width*w, dy = (e.clientY-gest.y0)/r.height*h; setZoom(z.k, z.x + w/2 - dx, z.y + h/2 - dy); }
     return;
   }
+  if (UI.locked){ if (!gest.warned){ gest.warned = true; lockedToast(); } return; }
   if (!editable(gest.S)){ if (!gest.warned){ gest.warned = true; toast(aud.paused ? 'Everyone is travelling here. Tap a formation below to move dancers.' : 'Pause the music to move dancers.'); } return; }
   if (!gest.snapped){ snap(); gest.snapped = true; }
   const f = gest.f, lift = gest.touch && gest.kind !== 'handle' ? 46 : 0;
   if (gest.kind === 'handle'){
     const prev = cur.formations[gest.S.idx-1], a = prev && prev.pos[gest.id], z = f.pos[gest.id]; if (!a || !z) return;
     const q = svgAt(e.clientX, e.clientY), m = geo().fromS(q.x, q.y); f.paths = f.paths || {};
-    if (Math.hypot(m[0] - (a[0]+z[0])/2, m[1] - (a[1]+z[1])/2) < 0.5) delete f.paths[gest.id]; else f.paths[gest.id] = SC.ctrlFromMid(a, z, m).map(v => Math.round(v*10)/10);
+    const bend = (id, A, Z, M) => { if (Math.hypot(M[0] - (A[0]+Z[0])/2, M[1] - (A[1]+Z[1])/2) < 0.5) delete f.paths[id]; else f.paths[id] = SC.ctrlFromMid(A, Z, M).map(v => Math.round(v*10)/10); };
+    bend(gest.id, a, z, m);
+    const pq = UI.pairs && SC.partnerOf(cur, gest.id), a2 = pq && prev.pos[pq], z2 = pq && f.pos[pq];   // the partner's path bends the same way
+    if (a2 && z2) bend(pq, a2, z2, [(a2[0]+z2[0])/2 + m[0] - (a[0]+z[0])/2, (a2[1]+z2[1])/2 + m[1] - (a[1]+z[1])/2]);
+    if (!Object.keys(f.paths).length) delete f.paths;
     $('eHint').innerHTML = `<b>${esc(nameOfD(gest.id))}</b>: curved path. Double-tap the ◆ to straighten it.`;
   } else if (gest.kind === 'prop'){
     const [x, y] = feetAt(e.clientX, e.clientY - lift, true), old = f.props[gest.id] || {};
     f.props[gest.id] = Object.assign({}, old, {on:true, x, y, rot:old.rot || 0}); UI.selProp = gest.id; UI.sel = null;
     $('eHint').innerHTML = `<b>${esc((cur.props.find(q => q.id === gest.id) || {}).name || 'Prop')}</b>: ${esc(spotText(x, y))}`;
   } else {
-    const [x, y] = feetAt(e.clientX, e.clientY - lift); moveDancer(f, cur.formations[gest.S.idx+1], gest.id, x, y); UI.sel = gest.id; UI.selProp = null;
-    $('eHint').innerHTML = `<b>${esc(nameOfD(gest.id))}</b>: ${esc(spotText(x, y))}`;
+    const ids = gest.group || (gest.group = movers(gest.id)); if (!gest.start){ gest.start = {}; ids.forEach(k => { if (f.pos[k]) gest.start[k] = f.pos[k].slice(); }); }
+    const [x, y] = feetAt(e.clientX, e.clientY - lift, false, f.pos, ids); moveGroup(gest.S.idx, ids, gest.id, x, y, gest.start);
+    if (!UI.multi.length) UI.sel = gest.id; UI.selProp = null; gest.hot = f.pos[gest.id];
+    const at = f.pos[gest.id]; $('eHint').innerHTML = ids.length > 1 ? `<b>${ids.length} dancers</b> moving together. ${esc(nameOfD(gest.id))}: ${esc(spotText(at[0], at[1]))}` : `<b>${esc(nameOfD(gest.id))}</b>: ${esc(spotText(at[0], at[1]))}`;
   }
   needDraw = true;
 });
@@ -1332,19 +1365,22 @@ function endGesture(e){
   const g = gest; gest = null;
   if (g.moved){ if (g.snapped) afterChange(); return; }
   const now = Date.now(), dbl = now - lastTapAt < 330 && lastTapId === (g.id || 'empty'); lastTapAt = now; lastTapId = g.id || 'empty';
-  if (g.kind === 'handle'){ if (dbl && editable(g.S)){ snap(); straighten(g.f, g.id); } return; }
-  if (g.kind === 'dancer'){ UI.sel = UI.sel === g.id ? null : g.id; UI.selProp = null; }
+  if (g.kind === 'handle'){ if (dbl && editable(g.S)){ if (UI.locked) return lockedToast(); snap(); straighten(g.f, g.id); } return; }
+  if (g.kind === 'dancer' && UI.picking){ const m = new Set(UI.multi); if (m.has(g.id)) m.delete(g.id); else m.add(g.id); UI.multi = [...m]; UI.sel = null; UI.selProp = null; }
+  else if (g.kind === 'dancer'){ UI.multi = []; UI.sel = UI.sel === g.id ? null : g.id; UI.selProp = null; }
+  else if (UI.picking){ /* picking several: a tap on the floor does nothing */ }
   else if (g.kind === 'prop'){ UI.selProp = UI.selProp === g.id ? null : g.id; UI.sel = null; }
   else if ((UI.sel || UI.selProp) && editable(g.S)){   // tap an empty spot: the picked dancer or prop goes there
+    if (UI.locked) return lockedToast();
     snap();
-    if (UI.sel){ const [x, y] = feetAt(e.clientX, e.clientY); moveDancer(g.f, cur.formations[g.S.idx+1], UI.sel, x, y); }
+    if (UI.sel){ const ids = movers(UI.sel), start = {}; ids.forEach(k => { if (g.f.pos[k]) start[k] = g.f.pos[k].slice(); }); const [x, y] = feetAt(e.clientX, e.clientY, false, g.f.pos, ids); moveGroup(g.S.idx, ids, UI.sel, x, y, start); }
     else { const [x, y] = feetAt(e.clientX, e.clientY, true), old = g.f.props[UI.selProp] || {}; g.f.props[UI.selProp] = Object.assign({}, old, {on:true, x, y, rot:old.rot || 0}); }
     afterChange(); return;
-  } else { UI.sel = null; UI.selProp = null; }
+  } else { UI.sel = null; UI.selProp = null; UI.multi = []; }
   needDraw = true; refreshEditUI();
 }
 svg.addEventListener('pointerup', endGesture); svg.addEventListener('pointercancel', endGesture);
-function straighten(f, id){ if (f.paths){ delete f.paths[id]; if (!Object.keys(f.paths).length) delete f.paths; } afterChange(); }
+function straighten(f, id){ const q = UI.pairs && SC.partnerOf(cur, id); if (f.paths){ [id, q].forEach(x => { if (x) delete f.paths[x]; }); if (!Object.keys(f.paths).length) delete f.paths; } afterChange(); }
 
 /* the hint, quick buttons and formation strip under the stage */
 function refreshEditUI(){
@@ -1355,6 +1391,8 @@ function refreshEditUI(){
   else if (!F.length) h = 'Scrub to the count where the first formation lands, then tap <b>+ Formation here</b>.';
   else if (!aud.paused || UI.counting) h = 'Playing. Pause to move dancers.';
   else if (S.moving) h = `Travelling into <b>${esc(F[S.next].name)}</b>. Tap a formation below to move dancers.`;
+  else if (UI.locked) h = 'The stage is locked, so nothing moves by accident. Tap the lock to move dancers.';
+  else if (UI.picking) h = UI.multi.length ? `<b>${UI.multi.length} picked</b>: tap more dancers, then drag any of them to move the group.` : 'Tap the dancers to move together, then drag any of them.';
   else if (d) h = `<b>${esc(d.name)}</b>: tap where they go, or drag them.${S.idx > 0 ? ' Drag the ◆ to curve their path.' : ''}`;
   else if (pr) h = `<b>${esc(pr.name)}</b>: tap where it goes, or drag it.`;
   else h = `<b>${esc(F[S.idx].name)}</b>: tap a dancer, then tap where they go. Pinch to zoom.`;
@@ -1362,23 +1400,44 @@ function refreshEditUI(){
   let q = '';
   if (d && ed) q = `<button class="btn small" type="button" data-q="l" aria-label="Turn left">⟲</button><button class="btn small" type="button" data-q="r" aria-label="Turn right">⟳</button><button class="btn small" type="button" data-q="dancer">${esc(d.name)}…</button>`;
   if (pr && ed) q = `<button class="btn small" type="button" data-q="rot">Rotate 45°</button><button class="btn small" type="button" data-q="props">${esc(pr.name)}…</button>`;
+  if (UI.multi.length > 1 && ed && !d) q = `<button class="btn small" type="button" data-q="gl" aria-label="Turn them all left">⟲</button><button class="btn small" type="button" data-q="gr" aria-label="Turn them all right">⟳</button>`;
+  if (F.length && cur.dancers.length > 1) q = `<button class="btn small" type="button" data-q="pick" aria-pressed="${UI.picking}">${UI.picking ? `Done picking${UI.multi.length ? ` (${UI.multi.length})` : ''}` : 'Pick several'}</button>` + q;
+  if (F.length) q += `<button class="btn small" type="button" data-q="lock" aria-pressed="${UI.locked}" aria-label="${UI.locked ? 'Unlock the stage' : 'Lock the stage'}">${UI.locked ? '🔒 Locked' : '🔓 Lock'}</button>`;
   if (UI.zoom.k > 1) q += '<button class="btn small" type="button" data-q="zoom">Zoom out</button>';
   $('eQuick').innerHTML = q;
   $('eQuick').querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
     const v = b.dataset.q, f = F[S.idx];
     if (v === 'zoom') return setZoom(1);
     if (v === 'dancer' || v === 'props') return openSheet(v);
+    if (v === 'pick'){ UI.picking = !UI.picking; if (UI.picking){ UI.multi = UI.sel ? [UI.sel] : []; UI.sel = null; UI.selProp = null; } else if (UI.multi.length < 2){ UI.sel = UI.multi[0] || null; UI.multi = []; } needDraw = true; return refreshEditUI(); }
+    if (v === 'lock'){ UI.locked = !UI.locked; saveTools(); toast(UI.locked ? 'Stage locked: dancers and props stay put.' : 'Stage unlocked.'); return refreshEditUI(); }
     snap();
+    if (v === 'gl' || v === 'gr'){ f.face = f.face || {}; (UI.pairs ? SC.withPartners(cur, UI.multi) : UI.multi).forEach(id => { if (!f.pos[id]) return; const n = SC.normDeg(faceOf(f, id) + (v === 'gl' ? -45 : 45)); if (n) f.face[id] = n; else delete f.face[id]; }); if (!Object.keys(f.face).length) delete f.face; return afterChange(); }
     if (v === 'rot'){ const s = f.props[pr.id]; s.rot = ((s.rot || 0) + 45) % 360; }
-    else { f.face = f.face || {}; const n = SC.normDeg(faceOf(f, d.id) + (v === 'l' ? -45 : 45)); if (n) f.face[d.id] = n; else delete f.face[d.id]; if (!Object.keys(f.face).length) delete f.face; toast(`${d.name} is ${SC.faceText(n)}.`); }
+    else { f.face = f.face || {}; const by = v === 'l' ? -45 : 45, n = SC.normDeg(faceOf(f, d.id) + by), pq = UI.pairs && SC.partnerOf(cur, d.id); if (n) f.face[d.id] = n; else delete f.face[d.id];
+      if (pq && f.pos[pq]){ const m = SC.normDeg(faceOf(f, pq) + by); if (m) f.face[pq] = m; else delete f.face[pq]; }
+      if (!Object.keys(f.face).length) delete f.face; toast(`${d.name} is ${SC.faceText(n)}.`); }
     afterChange();
   }));
   const here = Math.max(0, Math.floor(curBeat() + 1e-4));
-  $('eStrip').innerHTML = F.map((f, i) => `<button type="button" data-at="${f.at}" class="${!S.moving && S.idx === i ? 'on' : ''}">${i+1}. ${esc(f.name)}<small>${esc(shortBeat(f.at))}</small></button>`).join('')
+  const sk = cur.skipped || [], list = F.map((f, i) => ({f, i})).concat(sk.map((f, j) => ({f, i:-1, j}))).sort((a, b) => a.f.at - b.f.at || a.i - b.i);
+  $('eStrip').innerHTML = list.map(({f, i, j}) => i < 0 ? `<button type="button" class="skipped" data-skip="${j}" title="Skipped: it doesn't play. Tap to put it back."><b>${esc(f.name)}</b><small>Skipped · tap to put back</small></button>`
+      : `<button type="button" data-at="${f.at}" class="${!S.moving && S.idx === i ? 'on' : ''}">${i+1}. ${esc(f.name)}<small>${esc(shortBeat(f.at))}</small></button>`).join('')
     + (cur.dancers.length && !F.some(f => f.at === here) ? `<button type="button" class="add" data-add="1">+ Formation here<small>${esc(shortBeat(here))}</small></button>` : '');
   $('eStrip').querySelectorAll('[data-at]').forEach(b => b.addEventListener('click', () => { aud.pause(); seek(timeOfBeat(+b.dataset.at) + 0.001); }));
   const ad = $('eStrip').querySelector('[data-add]'); if (ad) ad.addEventListener('click', addFormationHere);
+  $('eStrip').querySelectorAll('[data-skip]').forEach(b => b.addEventListener('click', () => unskipF(sk[+b.dataset.skip])));
   const n = (UI.warn || []).length; $('ebWarn').hidden = !n; $('ebWarn').textContent = n;
+}
+/* Skip: a formation set aside stays in the number (cur.skipped) but doesn't play, go into videos or get checked. */
+function skipF(f){ const i = cur.formations.indexOf(f); if (i < 0) return; snap(); cur.formations.splice(i, 1); cur.skipped = (cur.skipped || []).concat(f); afterChange(); toast(`Skipped ${f.name}. Tap it under the stage to put it back.`); }
+function unskipF(f){
+  if (!f) return; if (cur.formations.some(o => o.at === f.at)){ toast(`Another formation lands on ${beatLabel(f.at)}. Move that one first.`); return; }
+  snap(); cur.skipped = (cur.skipped || []).filter(o => o !== f); if (!cur.skipped.length) delete cur.skipped; cur.formations.push(f); afterChange(); aud.pause(); seek(timeOfBeat(f.at) + 0.001); toast(`${f.name} is back in the number.`);
+}
+function setPartner(a, b){
+  cur.dancers.forEach(x => { if (x.id === a || x.id === b || x.partner === a || (b && x.partner === b)) delete x.partner; });
+  const A = cur.dancers.find(x => x.id === a), B = b && cur.dancers.find(x => x.id === b); if (A && B){ A.partner = B.id; B.partner = A.id; }
 }
 function addFormationHere(){
   aud.pause(); const b = Math.max(0, Math.floor(curBeat() + 1e-4)), F = cur.formations;
@@ -1397,7 +1456,7 @@ function addFormationHere(){
 function addDancerNamed(name, color){
   const used = new Set(cur.dancers.map(d => d.color)); if (!color || used.has(color)) color = DCOL.find(c => !used.has(c)) || DCOL[cur.dancers.length % DCOL.length];
   const d = {id:uid('d'), name, color}, n = cur.dancers.length, ST = stg(), lim = ST.w/2 - 1;
-  cur.formations.forEach(f => { f.pos[d.id] = [Math.max(-lim, Math.min(lim, -lim + 1 + (n % Math.max(1, Math.floor(ST.w/2) - 1))*2)), ST.d - 2]; });
+  allF().forEach(f => { f.pos[d.id] = [Math.max(-lim, Math.min(lim, -lim + 1 + (n % Math.max(1, Math.floor(ST.w/2) - 1))*2)), ST.d - 2]; });
   cur.dancers.push(d); return d;
 }
 
@@ -1504,7 +1563,8 @@ const SHEETS = {
           <button class="btn small" id="fUncross" data-icon="shuffle" type="button" style="justify-self:start">Fewest crossings</button><span class="muted" style="font-size:12.5px">Each dancer takes the spot nearest where they were, so paths cross as little as possible.</span></div>
         <div class="sfield"><span class="label">Formation note</span><textarea id="fNote" rows="2" placeholder="Spacing, who's in front, entrances, focus…">${esc(f.note || '')}</textarea></div>
         ${warn}
-        <div class="srow">${addBtn}<button class="btn small danger" id="fDel" type="button">Delete this formation</button></div>`;
+        <div class="srow">${addBtn}<button class="btn small" id="fSkip" type="button">Skip this formation</button><button class="btn small danger" id="fDel" type="button">Delete this formation</button></div>
+        <p class="muted" style="font-size:12.5px">Skip sets a formation aside: it stays in the number but doesn't play, so you can try it with and without.</p>`;
     },
     bind: r => {
       r.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { const w = UI.warn[+b.dataset.w]; aud.pause(); UI.sel = w.a; seek(timeOfBeat(w.beat) + 0.001); $('eSheet').hidden = true; sheetName = null; needDraw = true; }));
@@ -1528,6 +1588,7 @@ const SHEETS = {
         change(() => { f.pos = Object.assign({}, f.pos, SC.assignSpots(fromPos(), SC.templatePoints(kind, ids.length, stg()), ids)); delete f.paths; }); toast(`${t.label}. Drag anyone to adjust.`); });
       on(r, '#fUncross', 'click', () => { const have = ids.filter(id => f.pos[id]); if (have.length < 2) return;
         change(() => { f.pos = Object.assign({}, f.pos, SC.assignSpots(fromPos(), have.map(id => f.pos[id]), have)); delete f.paths; }); toast(i > 0 ? 'Swapped spots so everyone travels the least.' : 'Opening formation: nothing travels into it.'); });
+      on(r, '#fSkip', 'click', () => { skipF(f); $('eSheet').hidden = true; sheetName = null; });
       on(r, '#fDel', 'click', e => { const b = e.target; if (b.dataset.armed !== '1'){ b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; return; } change(() => { F.splice(i, 1); }); toast(`Deleted ${f.name}.`); });
     }
   },
@@ -1539,6 +1600,7 @@ const SHEETS = {
       const [wa, wb] = len > 0 ? moveWindow(i, d.id).map(v => v - ts) : [0, 0], opts = (a, b, v) => { let o = ''; for (let x = a; x <= b; x++) o += `<option value="${x}" ${x === v ? 'selected' : ''}>${esc(shortBeat(ts + x))}</option>`; return o; };
       return `
         <div class="sfield"><span class="label">Name</span><input type="text" id="dName" value="${esc(d.name)}"></div>
+        <div class="sfield"><span class="label">Partner</span><select id="dPartner"><option value="">No partner</option>${cur.dancers.filter(x => x.id !== d.id).map(x => `<option value="${x.id}" ${SC.partnerOf(cur, d.id) === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><span class="muted" style="font-size:12.5px">Partners move and turn as a pair and can stand close.</span></div>
         <div class="sfield"><span class="label">Colour</span><div class="swatches">${DCOL.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${c === d.color}"></button>`).join('')}</div></div>
         ${f ? `<div class="sfield"><span class="label">Facing in ${esc(f.name)}</span><div class="srow"><button class="btn small" id="dL" type="button">⟲</button><b style="min-width:10em; text-align:center">${esc(SC.faceText(faceOf(f, d.id)).replace(/^./, c => c.toUpperCase()))}</b><button class="btn small" id="dR" type="button">⟳</button><button class="btn small" id="dF" type="button">Front</button></div><button class="btn small" id="dAll" type="button" style="justify-self:start">Everyone faces this way</button></div>` : '<p class="muted">Jump to a formation to set facing, timing and paths.</p>'}
         ${len > 0 ? `<div class="sfield"><span class="label">When ${esc(d.name)} moves into ${esc(f.name)}</span><div class="srow"><span class="muted">from</span><select id="dA">${opts(0, len - 1, wa)}</select><span class="muted">to</span><select id="dB">${opts(1, len, wb)}</select></div></div>
@@ -1549,15 +1611,17 @@ const SHEETS = {
       const d = cur.dancers.find(x => x.id === UI.sel); if (!d) return; const S = nowS(), f = !S.moving && S.idx >= 0 ? cur.formations[S.idx] : null, i = S.idx;
       on(r, '#dName', 'change', e => change(() => { d.name = e.target.value.trim() || 'Dancer'; }));
       r.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => change(() => { d.color = b.dataset.c; })));
-      const face = v => change(() => { f.face = f.face || {}; v = SC.normDeg(v); if (v) f.face[d.id] = v; else delete f.face[d.id]; if (!Object.keys(f.face).length) delete f.face; });
+      on(r, '#dPartner', 'change', e => change(() => setPartner(d.id, e.target.value)));
+      const face = v => change(() => { f.face = f.face || {}; const by = v - faceOf(f, d.id), put = (id, a) => { a = SC.normDeg(a); if (a) f.face[id] = a; else delete f.face[id]; }; put(d.id, v);
+        const pq = UI.pairs && SC.partnerOf(cur, d.id); if (pq && f.pos[pq]) put(pq, faceOf(f, pq) + by); if (!Object.keys(f.face).length) delete f.face; });
       on(r, '#dL', 'click', () => face(faceOf(f, d.id) - 45)); on(r, '#dR', 'click', () => face(faceOf(f, d.id) + 45)); on(r, '#dF', 'click', () => face(0));
       on(r, '#dAll', 'click', () => change(() => { const v = SC.normDeg(faceOf(f, d.id)); f.face = {}; if (v) cur.dancers.forEach(x => { f.face[x.id] = v; }); else delete f.face; }));
       const setT = () => { const len = f.at - travelStart(i); let a = +r.querySelector('#dA').value, z = +r.querySelector('#dB').value; if (z <= a) z = Math.min(len, a + 1);
-        change(() => { f.timing = f.timing || {}; if (a === 0 && z === len) delete f.timing[d.id]; else f.timing[d.id] = [a, z]; if (!Object.keys(f.timing).length) delete f.timing; f.stagger = {order:'custom', len:z - a}; }); };
+        change(() => { f.timing = f.timing || {}; const pq = UI.pairs && SC.partnerOf(cur, d.id); [d.id].concat(pq && f.pos[pq] ? [pq] : []).forEach(id => { if (a === 0 && z === len) delete f.timing[id]; else f.timing[id] = [a, z]; }); if (!Object.keys(f.timing).length) delete f.timing; f.stagger = {order:'custom', len:z - a}; }); };
       on(r, '#dA', 'change', setT); on(r, '#dB', 'change', setT);
       on(r, '#dStraight', 'click', () => { snap(); straighten(f, d.id); });
       on(r, '#dDel', 'click', e => { const b = e.target; if (b.dataset.armed !== '1'){ b.dataset.armed = '1'; b.textContent = 'Tap again to remove'; return; }
-        change(() => { cur.dancers = cur.dancers.filter(x => x !== d); cur.formations.forEach(ff => { delete ff.pos[d.id]; ['paths','timing','face'].forEach(k => { if (ff[k]) delete ff[k][d.id]; }); Object.values(ff.props || {}).forEach(s => { if (s.mover === d.id) s.mover = ''; }); }); });
+        change(() => { cur.dancers = cur.dancers.filter(x => x !== d); cur.dancers.forEach(x => { if (x.partner === d.id) delete x.partner; }); allF().forEach(ff => { delete ff.pos[d.id]; ['paths','timing','face'].forEach(k => { if (ff[k]) delete ff[k][d.id]; }); Object.values(ff.props || {}).forEach(s => { if (s.mover === d.id) s.mover = ''; }); }); });
         $('eSheet').hidden = true; sheetName = null; toast(`Removed ${d.name}.`); });
     }
   },
@@ -1599,9 +1663,9 @@ const SHEETS = {
       const S = nowS(), F = cur.formations, f = !S.moving && S.idx >= 0 ? F[S.idx] : null;
       on(r, '#pAdd', 'click', () => { const kind = r.querySelector('#pKind').value, K = PROP_KINDS[kind], n = cur.props.filter(q => q.kind === kind).length + 1, pr = {id:uid('pr'), name:`${K.label} ${n}`, kind, w:K.w, d:K.d, round:!!K.round};
         const from = F.length ? (S.moving ? S.next : Math.max(0, S.idx)) : 0, slot = cur.props.length % 5, ST = stg();
-        change(() => { cur.props.push(pr); F.forEach((fm, j) => { fm.props = fm.props || {}; fm.props[pr.id] = j < from ? {on:false} : {on:true, x:-8 + slot*4, y:Math.max(2, ST.d - 4), rot:0, mover:''}; }); UI.selProp = pr.id; UI.sel = null; }); });
+        change(() => { cur.props.push(pr); F.forEach((fm, j) => { fm.props = fm.props || {}; fm.props[pr.id] = j < from ? {on:false} : {on:true, x:-8 + slot*4, y:Math.max(2, ST.d - 4), rot:0, mover:''}; }); (cur.skipped || []).forEach(fm => { fm.props = fm.props || {}; fm.props[pr.id] = {on:false}; }); UI.selProp = pr.id; UI.sel = null; }); });
       r.querySelectorAll('[data-pn]').forEach(el => el.addEventListener('change', () => change(() => { const pr = cur.props.find(q => q.id === el.dataset.pn); if (pr) pr.name = el.value.trim() || 'Prop'; })));
-      r.querySelectorAll('[data-pd]').forEach(b => b.addEventListener('click', () => change(() => { cur.props = cur.props.filter(q => q.id !== b.dataset.pd); F.forEach(fm => { if (fm.props) delete fm.props[b.dataset.pd]; }); })));
+      r.querySelectorAll('[data-pd]').forEach(b => b.addEventListener('click', () => change(() => { cur.props = cur.props.filter(q => q.id !== b.dataset.pd); allF().forEach(fm => { if (fm.props) delete fm.props[b.dataset.pd]; }); })));
       if (!f) return;
       r.querySelectorAll('[data-po]').forEach(el => el.addEventListener('change', () => change(() => { const s2 = Object.assign({}, f.props[el.dataset.po] || {}); if (el.value === '1'){ s2.on = true; if (s2.x == null){ s2.x = 0; s2.y = Math.round(stg().d/2); s2.rot = 0; } } else s2.on = false; f.props[el.dataset.po] = s2; UI.selProp = el.dataset.po; })));
       r.querySelectorAll('[data-pr]').forEach(b => b.addEventListener('click', () => change(() => { const s2 = f.props[b.dataset.pr]; s2.rot = ((s2.rot || 0) + 45) % 360; })));
@@ -1614,11 +1678,17 @@ const SHEETS = {
       return `<div class="sfield"><span class="label">Size</span><select id="tPre">${SC.STAGE_PRESETS.map(q => `<option value="${q.id}" ${pre && pre.id === q.id ? 'selected' : ''}>${esc(q.label)}</option>`).join('')}<option value="custom" ${pre ? '' : 'selected'}>Custom size</option></select>
           <div class="srow"><input type="number" id="tW" min="12" max="80" value="${st.w}" aria-label="Width in feet"><span class="muted">×</span><input type="number" id="tD" min="8" max="60" value="${st.d}" aria-label="Depth in feet"><span class="muted">ft</span></div></div>
         <div class="sfield"><span class="label">Spike marks</span><select id="tSpike">${[2,3,4,5,6].map(v => `<option value="${v}" ${st.spike === v ? 'selected' : ''}>Every ${v} ft</option>`).join('')}</select><select id="tLab">${Object.entries(SC.LABELS).map(([k, t]) => `<option value="${k}" ${st.labels === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
-        <div class="sfield"><span class="label">Floor</span><select id="tFloor">${Object.entries(SC.FLOORS).filter(([k]) => k !== 'photo' || st.bg).map(([k, f]) => `<option value="${k}" ${st.floor === k ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</select><label class="btn small" for="tBg" style="justify-self:start">${st.bg ? 'Change picture…' : 'Use my own picture…'}</label><input type="file" id="tBg" accept="image/*" hidden></div>`; },
+        <div class="sfield"><span class="label">Floor</span><select id="tFloor">${Object.entries(SC.FLOORS).filter(([k]) => k !== 'photo' || st.bg).map(([k, f]) => `<option value="${k}" ${st.floor === k ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</select><label class="btn small" for="tBg" style="justify-self:start">${st.bg ? 'Change picture…' : 'Use my own picture…'}</label><input type="file" id="tBg" accept="image/*" hidden></div>
+        <div class="sfield"><span class="label">While you move dancers</span><div class="srow"><span class="muted">Snap to</span><select id="tSnap"><option value="1" ${UI.snap === 1 ? 'selected' : ''}>1 ft</option><option value="0.5" ${UI.snap === 0.5 ? 'selected' : ''}>½ ft</option><option value="0" ${!UI.snap ? 'selected' : ''}>Off (line up with others)</option></select></div>
+          <label class="srow"><input type="checkbox" id="tGuides" ${UI.guides ? 'checked' : ''}> Guides: how far each dancer is from centre and from the front</label>
+          <label class="srow"><input type="checkbox" id="tPairs" ${UI.pairs ? 'checked' : ''}> Partners move and turn together</label></div>`; },
     bind: r => {
       const apply = patch => change(() => { const st = Object.assign(stg(), patch); cur.stage = {w:st.w, d:st.d, spike:st.spike, labels:st.labels, floor:st.floor}; if (st.bg) cur.stage.bg = st.bg; });
       on(r, '#tPre', 'change', e => { const q = SC.STAGE_PRESETS.find(x => x.id === e.target.value); if (q) apply({w:q.w, d:q.d}); });
       on(r, '#tW', 'change', e => apply({w:+e.target.value})); on(r, '#tD', 'change', e => apply({d:+e.target.value}));
+      on(r, '#tSnap', 'change', e => { UI.snap = +e.target.value; saveTools(); });
+      on(r, '#tGuides', 'change', e => { UI.guides = e.target.checked; saveTools(); needDraw = true; });
+      on(r, '#tPairs', 'change', e => { UI.pairs = e.target.checked; saveTools(); });
       on(r, '#tSpike', 'change', e => apply({spike:+e.target.value})); on(r, '#tLab', 'change', e => apply({labels:e.target.value})); on(r, '#tFloor', 'change', e => apply({floor:e.target.value}));
       on(r, '#tBg', 'change', async e => { const f = e.target.files && e.target.files[0]; if (!f) return;
         try { const url = URL.createObjectURL(f), im = new Image(); im.src = url; await im.decode(); URL.revokeObjectURL(url);
@@ -1640,7 +1710,7 @@ const SHEETS = {
 /* .dance files from the phone */
 async function shareDance(full){
   flushSave(); const p = cur;
-  const project = {uid:p.uid, updated:p.updated || p.added || 0, base:p.base || 0, title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage || null, peaks:p.peaks || null,
+  const project = {uid:p.uid, updated:p.updated || p.added || 0, base:p.base || 0, title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, skipped:p.skipped && p.skipped.length ? p.skipped : undefined, props:p.props, stage:p.stage || null, peaks:p.peaks || null,
     audio:p.audio ? {name:p.audio.name, duration:p.audio.duration, demo:!!p.audio.demo} : null, video:p.video ? {name:p.video.name, offset:p.video.offset || 0, mirror:!!p.video.mirror} : null};
   const zip = new JSZip(); zip.file('project.json', JSON.stringify({app:'choreo-workbook', format:1, exported:new Date().toISOString(), project}, null, 1));
   const ext = (b, name, dflt) => { const m = /\.([a-z0-9]{1,5})$/i.exec(name || ''); if (m) return m[1].toLowerCase(); const t = (b.type || '').split('/')[1] || dflt; return t.replace('mpeg', 'mp3').replace('quicktime', 'mov').replace(/;.*/, ''); };

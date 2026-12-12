@@ -20,6 +20,12 @@ A desktop app for dance teachers, choreographers and dancers to build, rehearse,
   - **Stage.** Studio, standard, large or gym size, or any size; spike marks every 2–6 ft numbered by 2s, by 1s or in feet; dark, black, grey, wood or white floor, or your own picture.
   - **3D view.** See the stage from the audience. Drag to change your seat; double-click for the centre seat.
   - **Saved classes.** Save a set of dancers as a class ("Jazz Tuesday 4pm") and add it to any number.
+  - **Move a group.** Shift-click dancers, or drag a box around them on the floor, then drag any of them: the group moves together and keeps its spacing. Turn the whole group in one click; Esc lets go.
+  - **Snap.** Spots snap to 1 ft or ½ ft, or Off for anywhere. With Off, a dancer still lines up with the others as you drag, and a line across the stage shows when they're level with someone.
+  - **Guides.** Shows every dancer's distance from centre along the back of the stage ("4 SL") and from the front along the side ("6 ft"), so you can see who is a little off a line.
+  - **Partners.** Pick a dancer's partner and the two move, turn, curve and time their travel as a pair (untick "Partners together" to place one on their own). Partners can stand closer than 2 ft without a spacing warning, and they move in the same group when you stagger who moves when.
+  - **Skip a formation.** Set a formation aside without deleting it: it stays in the list, crossed out, but doesn't play, print, go into videos or get checked. Click it to put it back. Older copies of the apps simply don't see a skipped formation.
+  - **Lock stage.** Stops dancers and props being moved by accident while you review or rehearse.
 - **Print.** Print the count sheet and formation charts, or save them as a PDF (Ctrl+P, Ctrl+Shift+P).
 - **Make a video.** Save an MP4 of the formations moving to the music, with the count, the note for each 8-count and the timeline (Share & print tab, or Ctrl+Shift+V). Choose 16:9 landscape or 9:16 portrait, the whole song or some sections, 100/90/75/50/25% speed (the music keeps its pitch), audience, dancer or 3D view, highlight one dancer and their path, and include the choreography video picture-in-picture. Videos are drawn frame by frame, which is usually faster than real time.
 - **Share.** Save a `.dance` file (Ctrl+S) and send it like any attachment. The other teacher opens it with Ctrl+O, or by double-clicking it if they used the installer.
@@ -45,14 +51,14 @@ A desktop app for dance teachers, choreographers and dancers to build, rehearse,
 A `.dance` file is a zip:
 
 ```
-project.json        counts, sections, notes, dancers, formations, props, stage, format version
+project.json        counts, sections, notes, dancers (with partners), formations, skipped formations, props, stage, format version
 media/audio.<ext>   only when "Everything, including music and video" is chosen
 media/video.<ext>   same
 ```
 
 If the music is left out, the recipient adds their own copy and the app checks that its length matches.
 
-Newer fields (stage size, curved paths, staggered timing, facing, formation notes) are optional, so older copies of the apps still open new files; they show straight paths and everyone moving together.
+Newer fields (stage size, curved paths, staggered timing, facing, formation notes, partners, skipped formations) are optional, so older copies of the apps still open new files; they show straight paths and everyone moving together.
 
 ## Running and building
 
@@ -126,6 +132,7 @@ Projects are stored in the app's own folder (`%APPDATA%\Choreography Workbook`, 
   - **New number from a song** in the list starts from music on the phone: the beat, count 1 and sections are found for you.
   - **Send** saves a `.dance` file (with or without the music and video) through the share sheet. Files that come back update the number in place (sync by file, as on the desktop).
   - On tablets (880 px and wider) the player uses two columns.
+- **Formation tools:** **Pick several** (next to the stage) picks dancers to drag together, the lock button stops anything moving by accident, the Stage panel has Snap (1 ft, ½ ft or off), Guides and Partners together, the dancer panel picks a partner, and the formation panel can skip a formation (tap it under the stage to put it back)
 - **New in 0.7:** mirror view, formation shapes and "Fewest crossings" in the editor, the ghost overlay for filmed runs, notes drawn on runs, spoken counts (English, Spanish or your own voice), "My cue sheet" for each dancer, and Español (in the list of numbers)
 - **Updates (Android):** the app checks this repository's releases for a newer APK 15 seconds after it starts and every 6 hours, and offers it in a banner; Download opens it, and opening the downloaded file installs it over the old one, keeping your numbers. "Check for new versions" in the list turns it off. (The iPhone app will get its updates from Apple once it's on TestFlight or the App Store.)
 - **Updates (WordPress):** new versions of the Dance Player plugin appear under Dashboard → Updates and Plugins with "Update now", and WordPress's auto-updates work, straight from this repository's releases.
@@ -156,6 +163,10 @@ node test/player-test.js path/to/file.dance
 
 ```bash
 node test/editor-test.js
+```
+
+```bash
+node test/tools-test.js
 ```
 
 Test builds are signed with `android/app/test-signing.keystore`, which is kept in the repository so each build installs over the last one. Before publishing to the Play Store, create a private release key and keep it out of the repository.
