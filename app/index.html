@@ -234,6 +234,16 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .roster-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; padding:8px 10px; border-radius:8px; background:var(--surface-2); font-size:13px}
 .suggest{margin:0 0 12px; padding:10px 12px; border-radius:10px; border:1px dashed var(--accent); display:grid; gap:8px; font-size:13px}
 .suggest ol{margin:0; padding-left:20px}
+.auto .auto-opts{gap:8px 16px}
+.auto .auto-opts label{display:inline-flex; align-items:center; gap:6px}
+.auto .auto-sec{margin-top:6px; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+.auto .auto-sec b{font-size:13.5px}
+.auto .auto-sec .muted{font-size:12px}
+.auto .auto-row{display:grid; grid-template-columns:minmax(90px,auto) 1fr; gap:2px 10px; padding:5px 0 5px 10px; border-left:3px solid var(--tape, var(--accent))}
+.auto .auto-row .auto-txt{font-size:13px; line-height:1.35}
+.auto .auto-row .auto-why{grid-column:2; font-size:11.5px; color:var(--muted)}
+.auto .auto-row.kept .auto-txt{color:var(--muted)}
+.auto .auto-list{display:grid; gap:2px; max-height:420px; overflow:auto; padding-right:4px}
 .fnote{margin-top:6px; padding:6px 9px; border-left:3px solid var(--accent); background:var(--surface-2); border-radius:4px; font-size:13px}
 .cue-name{font-weight:600; font-size:13px} .cue-when{font-family:var(--f-mono); font-size:11.5px; color:var(--muted)} .cue-spot{font-size:13px}
 
@@ -523,7 +533,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     </div>
     <div class="col">
       <div class="panel">
-        <div class="panel-head"><h2>Count sheet</h2><span class="muted">Shows in Rehearse and on the printout</span><button class="btn small" id="movesBtn" data-icon="footprints" type="button" title="Add common dance moves to a note">Dance moves</button></div>
+        <div class="panel-head"><h2>Count sheet</h2><span class="muted">Shows in Rehearse and on the printout</span><button class="btn small" id="autoBtn" data-icon="sparkles" type="button" title="Let the app write steps that fit the music, for the whole song or one part">Choreograph for me</button><button class="btn small" id="movesBtn" data-icon="footprints" type="button" title="Add common dance moves to a note">Dance moves</button></div>
+        <div class="suggest auto" id="autoBox" hidden></div>
         <div class="sheet" id="sheet"></div>
       </div>
     </div>
@@ -715,6 +726,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 <script src="marks.js"></script>
 <script src="moves.js"></script>
 <script src="motion.js"></script>
+<script src="choreo.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -2392,6 +2404,83 @@ function stopCompare(){ if (!UI.compare) return; UI.compare = null; takeVid.paus
    shows for a few seconds at that moment every time the run plays, and is drawn into saved videos (marks.js). */
 /* Dance moves for the count sheet: added to the note you were last writing in, or the 8-count playing now (moves.js) */
 let lastNoteBox = null;
+/* ================= choreograph for me (choreo.js) =================
+   Writes 8-count notes (and formations, if you like) that follow the song's sections and loudness, for the whole song,
+   one section, the picked range or one 8-count. You see the steps first; "Use these" writes them, and Undo takes them back. */
+let autoSeed = 0, autoPlan = null;
+function phraseEnergy(){
+  const pk = cur.peaks, total = totalPhrases(), d = dur(); if (!pk || !pk.length || !(d > 0)) return null;
+  const N = pk.length, raw = [];
+  for (let p = 1; p <= total; p++){ const a = Math.max(0, Math.min(N-1, Math.floor(phraseTime(p)/d*N))), z = Math.min(N, Math.max(a+1, Math.floor(phraseTime(p+1)/d*N))); let s = 0; for (let i = a; i < z; i++) s += pk[i]; raw.push(s/(z-a)); }
+  const sorted = raw.slice().sort((a, b) => a - b), n = sorted.length;   // loudness as a rank, 0 the quietest 8-count and 1 the loudest
+  return [null].concat(raw.map(v => n > 1 ? sorted.indexOf(v)/(n-1) : 0.5));
+}
+function autoRange(v){
+  const total = totalPhrases(), here = Math.max(1, Math.min(total, posAt(aud.currentTime||0).phrase || 1));
+  if (v === 'all') return [1, total];
+  if (v === 'loop' && UI.loop) return [UI.loop.a, Math.min(total, UI.loop.b)];
+  if (v === 'here') return [here, here];
+  const i = +String(v).slice(1); if (cur.sections[i]) return [cur.sections[i].start, Math.min(total, sectionEnd(i))];
+  return [1, total];
+}
+function autoMake(){
+  const [from, to] = autoRange($('autoScope').value), level = +$('autoLevel').value, keep = $('autoKeep').checked, forms = $('autoForms').checked && cur.dancers.length >= 2;
+  try { localStorage.setItem('autoLevel', String(level)); } catch(_){}
+  const hasForms = (a, b) => cur.formations.some(f => { const p = Math.floor(f.at/cur.phrase)+1; return p >= a && p <= b; });
+  autoPlan = SChoreo.plan({sections:cur.sections, total:totalPhrases(), per:cur.phrase, bpm:cur.bpm, style:cur.style, notes:cur.notes, energy:phraseEnergy(), dancers:cur.dancers.length, hasForms},
+    {from, to, level, keep, forms, seed:autoSeed});
+  const out = $('autoOut'), P = autoPlan, secTape = name => { const i = cur.sections.findIndex(s => s.name === name); return `var(${TAPES[Math.max(0,i)%6]})`; };
+  const fresh = P.rows.filter(r => !r.kept).length;
+  if (!fresh && !P.formations.length){ out.innerHTML = `<p class="muted" style="margin:6px 0 0">Every ${word()} there already has a note. Untick "Keep notes I've written" to replace them.</p>`; return; }
+  let h = '<div class="auto-list">';
+  P.sections.forEach(s => {
+    const rows = P.rows.filter(r => r.p >= s.start && r.p <= s.end); if (!rows.length) return;
+    h += `<div class="auto-sec"><b data-noi18n>${esc(s.name)}</b><span class="muted">${esc(s.why)}</span></div>`;
+    rows.forEach(r => { h += `<div class="auto-row${r.kept ? ' kept' : ''}" style="--tape:${secTape(r.section)}"><span class="muted">${esc(phraseLabel(r.p))}</span><span class="auto-txt" data-noi18n>${esc(r.text)}</span><span class="auto-why">${r.kept ? 'Your note, kept' : esc(r.why)}</span></div>`; });
+  });
+  h += '</div>';
+  if (P.formations.length) h += `<div class="muted">Formations: ${P.formations.map(f => `<span data-noi18n>${esc(f.name)}</span> on ${esc(beatLabel(f.at, true))}`).join(' · ')}</div>`;
+  h += `<div class="inline"><button class="btn small primary" type="button" id="autoUse" data-icon="check">Use these</button><button class="btn small" type="button" id="autoAgain" data-icon="shuffle">Try another</button><button class="btn small" type="button" id="autoClose">Cancel</button></div>`;
+  out.innerHTML = h;
+  $('autoUse').addEventListener('click', autoApply);
+  $('autoAgain').addEventListener('click', () => { autoSeed = (autoSeed * 1103515245 + 12345 + Date.now()) >>> 0; autoMake(); });
+  $('autoClose').addEventListener('click', () => { $('autoBox').hidden = true; autoPlan = null; });
+}
+function autoApply(){
+  const P = autoPlan; if (!P) return;
+  let n = 0; Object.entries(P.notes).forEach(([p, t]) => { cur.notes[p] = t; n++; });
+  const st = stg(), ids = cur.dancers.map(d => d.id); let m = 0;
+  P.formations.slice().sort((a, b) => a.at - b.at).forEach(g => {
+    sortF(); const before = cur.formations.filter(f => f.at < g.at).pop(), prevPos = before ? before.pos : null;
+    const travel = before ? Math.min(g.travel, g.at - before.at) : 0;
+    const f = {id:uid('f'), name:g.name, at:g.at, travel, pos:SC.assignSpots(prevPos, SC.templatePoints(g.kind, ids.length, st), ids)};
+    cur.formations.push(f); sortF(); m++;
+    if (g.stagger && before){ const i = cur.formations.indexOf(f), t = SC.staggerTimings(cur, i, g.stagger.order, g.stagger.len); if (t){ f.stagger = {order:g.stagger.order, len:g.stagger.len}; f.timing = t; } }
+  });
+  autoPlan = null; $('autoBox').hidden = true;
+  computeWarnings(); save(); renderAll();
+  toast(m ? `Wrote ${n} ${word()}s and ${m} formations. Undo takes them back.` : `Wrote ${n} ${word()}s. Undo takes them back.`);
+}
+$('autoBtn').addEventListener('click', () => {
+  const box = $('autoBox'); if (!box.hidden){ box.hidden = true; return; }
+  const total = totalPhrases(), here = Math.max(1, Math.min(total, posAt(aud.currentTime||0).phrase || 1)), si = Math.max(0, sectionFor(here));
+  const anyNotes = Object.values(cur.notes).some(v => v && String(v).trim());
+  let lvl = 1; try { lvl = +localStorage.getItem('autoLevel') || 1; } catch(_){}
+  const secOpts = cur.sections.map((s, i) => s.start > total ? '' : `<option value="s${i}" ${anyNotes && i === si ? 'selected' : ''}>${esc(s.name)} (${word()}s ${s.start}–${Math.min(total, sectionEnd(i))})</option>`).join('');
+  box.innerHTML = `<b>Choreograph for me</b>
+    <span class="muted">The app writes steps that fit this song: the same steps every chorus, phrases mirrored and then varied, bigger moves where the music is louder, contrast in the bridge, and a held final pose. Style: <b data-noi18n>${esc(cur.style || 'Other')}</b> (change it at the top). Every move is acted out in the 3D view.</span>
+    <div class="inline auto-opts">
+      <label>Fill <select id="autoScope"><option value="all" ${anyNotes ? '' : 'selected'}>The whole song</option>${secOpts}${UI.loop ? '<option value="loop">The picked range</option>' : ''}<option value="here">This ${word()} (${esc(phraseLabel(here))})</option></select></label>
+      <label>Level <select id="autoLevel"><option value="1">Beginner</option><option value="2">Intermediate</option><option value="3">Advanced</option></select></label>
+      <label><input type="checkbox" id="autoKeep" checked> Keep notes I've written</label>
+      <label title="${cur.dancers.length >= 2 ? 'A formation at the start of each section that has none' : 'Add dancers on the Formations tab first'}"><input type="checkbox" id="autoForms" ${cur.dancers.length >= 2 ? 'checked' : 'disabled'}> Plan formations too</label>
+    </div>
+    <div id="autoOut"></div>`;
+  $('autoLevel').value = String(Math.max(1, Math.min(3, lvl)));
+  box.hidden = false; autoSeed = (Date.now() ^ (Math.random()*1e9)) >>> 0;
+  ['autoScope', 'autoLevel', 'autoKeep', 'autoForms'].forEach(id => $(id).addEventListener('change', autoMake));
+  autoMake();
+});
 $('movesBtn').addEventListener('pointerdown', e => e.preventDefault());
 $('movesBtn').addEventListener('click', () => SMoves.open(() => (lastNoteBox && document.getElementById(lastNoteBox)) || document.getElementById('note' + Math.max(1, posAt(aud.currentTime || 0).phrase || 1)) || document.querySelector('#sheet textarea'),
   {title:'Dance moves', onAdd: () => { const t = document.getElementById(lastNoteBox || ''); if (t) t.scrollIntoView({block:'nearest'}); }}));
