@@ -144,6 +144,14 @@ const AdmZip = require('adm-zip');
   ok(Array.isArray(data.project.props) && data.project.props.length === 2, '.dance file holds the props');
   const tl = data.project.formations.find(f => f.name === 'Two lines');
   ok(tl.paths && tl.paths.d0 && tl.face && tl.face.d0 === 90 && tl.timing && data.project.stage && data.project.stage.w === 36, '.dance file holds curved paths, facing, timing and the stage');
+  ok(data.studio && data.studio.kind === 'teacher' && /Workbook/.test(await win.textContent('#shareMsg')), 'a teacher copy says so and what to do next');
+  // a practice copy for one dancer, for SI Class Player
+  await win.selectOption('#shareFor', 'student');
+  const firstDancer = await win.$eval('#shareDancer', s => s.options[1] && s.options[1].value);
+  await win.selectOption('#shareDancer', firstDancer); await win.click('#makeShare'); await win.waitForTimeout(800);
+  const st = JSON.parse(new AdmZip(sharePath).readAsText('project.json')).studio;
+  ok(st && st.kind === 'student' && st.dancer === firstDancer && /Class Player/.test(await win.textContent('#shareMsg')), `a practice copy for one dancer (${st && st.dancer}) points to SI Class Player`);
+  await win.selectOption('#shareFor', 'teacher');
 
   await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, pdfPath);
   await win.click('#pdfBtn');

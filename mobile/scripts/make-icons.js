@@ -5,12 +5,14 @@ const fs = require('fs');
 const path = require('path');
 
 const res = path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'res');
-const BG = '#191E33';
-const mark = `<g transform="rotate(-6 256 256)"><rect x="96" y="132" width="250" height="58" rx="6" fill="#F2C200"/><rect x="150" y="226" width="270" height="58" rx="6" fill="#E8508A"/><rect x="96" y="320" width="250" height="58" rx="6" fill="#19A7BC"/></g><circle cx="404" cy="82" r="19" fill="#F3F4FA"/><circle cx="362" cy="124" r="19" fill="#F3F4FA"/><circle cx="446" cy="124" r="19" fill="#F3F4FA"/><circle cx="404" cy="166" r="19" fill="#F3F4FA"/>`;
+// The studio icon family (build/studio-icons.js): pink lead strip, four dancers, step 2 of 4.
+const Studio = require('../../build/studio-icons.js');
+const BG = '#1A1F33';
+const mark = Studio.art('workbook');
 const svg = (w, h, body) => `<html><body style="margin:0;background:transparent"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${body}</svg></body></html>`;
 // Legacy square icon, round icon, adaptive foreground (art kept inside the middle 66%).
-const legacy = s => svg(s, s, `<svg viewBox="0 0 512 512" width="${s}" height="${s}"><rect x="16" y="16" width="480" height="480" rx="104" fill="${BG}"/>${mark}</svg>`);
-const round = s => svg(s, s, `<svg viewBox="0 0 512 512" width="${s}" height="${s}"><circle cx="256" cy="256" r="248" fill="${BG}"/><g transform="translate(40 40) scale(.84)">${mark}</g></svg>`);
+const legacy = s => svg(s, s, `<svg viewBox="0 0 512 512" width="${s}" height="${s}"><rect x="16" y="16" width="480" height="480" rx="100" fill="${BG}"/>${s < 64 ? Studio.art('workbook', { nodots: true }) : mark}</svg>`);
+const round = s => svg(s, s, `<svg viewBox="0 0 512 512" width="${s}" height="${s}"><circle cx="256" cy="256" r="248" fill="${BG}"/><g transform="translate(40 40) scale(.84)">${s < 96 ? Studio.art('workbook', { nodots: true }) : mark}</g></svg>`);
 const fg = s => svg(s, s, `<svg viewBox="0 0 512 512" width="${s}" height="${s}"><g transform="translate(110 110) scale(.57)">${mark}</g></svg>`);
 
 const DENS = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
