@@ -584,7 +584,13 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
   <div id="tab-share" class="grid2" hidden>
     <div class="col">
       <div class="panel">
-        <div class="panel-head"><h2>Send to another teacher</h2></div>
+        <div class="panel-head"><h2>Send the dance</h2></div>
+        <div class="inline" style="margin-bottom:10px; flex-wrap:wrap">
+          <div class="field" style="flex:1; min-width:220px"><label class="label" for="shareFor">Who it's for</label>
+            <select id="shareFor" style="width:100%"><option value="teacher">Another teacher, to edit in the Workbook</option><option value="student">Dancers, to practise in SI Class Player</option><option value="show">The show, for Recital Show Player</option></select></div>
+          <div class="field" id="shareDancerBox" hidden style="min-width:160px"><label class="label" for="shareDancer">For</label><select id="shareDancer" style="width:100%"></select></div>
+        </div>
+        <p class="muted" id="shareForHint" style="margin:0 0 10px; font-size:12.5px"></p>
         <div class="radio-row">
           <label><input type="radio" name="shareKind" value="light" checked><span><b>Counts, notes and formations</b><br><span class="muted">Small file, no music or video. They add their own copy of the song and the counts line up.</span></span></label>
           <label><input type="radio" name="shareKind" value="full"><span><b>Everything, including music and video</b><br><span class="muted">Large file. Only share music and video you have the right to share, and only video of people who agreed.</span></span></label>
@@ -1838,18 +1844,38 @@ function shareObject(){
 let lastSharePath = null;
 $('makeShare').addEventListener('click', async () => {
   const kind = document.querySelector('input[name="shareKind"]:checked').value, obj = shareObject(), media = {};
+  const forWho = $('shareFor').value, dancer = forWho === 'student' ? $('shareDancer').value : '', dn = cur.dancers.find(d => d.id === dancer);
+  obj.studio = {kind:forWho, from:'choreo-workbook'}; if (dn) obj.studio.dancer = dn.id;
   if (kind === 'full'){
     const a = cur.audio && !cur.audio.demo ? await getMedia(cur.id+':audio') : null, v = cur.video ? await getMedia(cur.id+':video') : null;
     if (a) media.audio = {name:cur.audio.name, data:await a.arrayBuffer()};
     if (v) media.video = {name:cur.video.name, data:await v.arrayBuffer()};
   }
-  const res = await window.workbook.saveShare({title:cur.title, data:obj, media});
+  const res = await window.workbook.saveShare({title:cur.title + (dn ? ` - ${dn.name}` : forWho === 'student' ? ' - practice' : forWho === 'show' ? ' - show' : ''), data:obj, media});
   if (!res || !res.ok){ if (res && res.error) toast(`Couldn't save: ${res.error}`); return; }
   lastSharePath = res.path;
   const mb = res.size/1048576;
   $('shareOut').hidden = false;
-  $('shareMsg').textContent = `Saved ${res.path} (${mb < 1 ? Math.max(1, Math.round(res.size/1024))+' KB' : mb.toFixed(1)+' MB'}): ${cur.sections.length} sections, ${Object.values(cur.notes).filter(v=>v&&v.trim()).length} notes, ${cur.formations.length} formations${media.audio || media.video ? ', with media' : ''}. ${cur.audio && cur.audio.demo ? 'The demo track is built into every copy of the app.' : (kind === 'light' ? 'The other person adds their own copy of the song.' : '')}`;
+  $('shareMsg').textContent = `Saved ${res.path} (${mb < 1 ? Math.max(1, Math.round(res.size/1024))+' KB' : mb.toFixed(1)+' MB'}): ${cur.sections.length} sections, ${Object.values(cur.notes).filter(v=>v&&v.trim()).length} notes, ${cur.formations.length} formations${media.audio || media.video ? ', with media' : ''}. ${cur.audio && cur.audio.demo ? 'The demo track is built into every copy of the app.' : (kind === 'light' ? 'The other person adds their own copy of the song.' : '')} ${SHARE_NEXT[forWho]}`;
 });
+// Who the file is for: another teacher (a full copy to edit), dancers (a practice copy for SI Class Player, maybe made
+// for one dancer, who is then picked out on the stage) or the show computer (Recital Show Player, which needs the music).
+const SHARE_NEXT = {
+  teacher: 'They open it in the Choreography Workbook.',
+  student: 'Send it to your dancers: in SI Class Player they tap Songs, then Add songs, and pick this file. They see the counts, sections, your notes and the formations.',
+  show: 'On the show computer, drag it into Recital Show Player. Sending a newer copy later updates the number in the show instead of adding it twice.'
+};
+function shareForUi(){
+  const v = $('shareFor').value;
+  $('shareDancerBox').hidden = v !== 'student' || !cur.dancers.length;
+  if (v === 'student'){ const keep = $('shareDancer').value; $('shareDancer').replaceChildren(new Option('Everyone', ''), ...cur.dancers.map(d => new Option(d.name, d.id))); $('shareDancer').value = cur.dancers.some(d => d.id === keep) ? keep : ''; }
+  if (v === 'show') document.querySelector('input[name="shareKind"][value="full"]').checked = true;
+  $('shareForHint').textContent = v === 'teacher' ? 'A full copy they can change. When it comes back, the Workbook tells you which copy is newer.'
+    : v === 'student' ? 'A practice copy. Pick one dancer to make a copy just for them: they are picked out on the stage. Include the music unless they already have the song.'
+    : 'The show copy brings the music, so it includes everything.';
+}
+$('shareFor').addEventListener('change', shareForUi);
+document.querySelector('[data-tab="share"]').addEventListener('click', shareForUi);
 $('revealShare').addEventListener('click', () => { if (lastSharePath) window.workbook.reveal(lastSharePath); });
 
 /* ---------- put it on your website (WordPress) ---------- */
