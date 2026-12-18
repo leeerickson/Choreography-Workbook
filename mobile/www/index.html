@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="si-studio">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -236,6 +236,8 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 .foot{color:var(--muted); font-size:12.5px; margin-top:8px}
 </style>
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="si-studio.css">
+<style>:root{--app:var(--tape-2)} /* the Workbook's own colour (studio icon family) */</style>
 </head>
 <body>
 <script src="splash.js"></script>
@@ -439,6 +441,8 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 <script src="i18n.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="stagecore.js"></script>
+<script src="si-motion.js"></script>
+<script>/* the studio tools' shared motion: sliders fill with the Workbook's pink, pages slide in */ addEventListener('DOMContentLoaded', () => { if (window.SIMotion) { SIMotion.faders(); SIMotion.watchPages('[id^="tab-"], .screen, .view'); } });</script>
 <script src="icons.js"></script>
 <script src="controls.js"></script>
 <script src="songcore.js"></script>

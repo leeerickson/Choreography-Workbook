@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="si-studio">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -331,6 +331,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .foot kbd{font-family:var(--f-mono); font-size:11.5px; padding:1px 6px; border:1px solid var(--line); border-radius:4px; background:var(--surface); color:var(--ink)}
 </style>
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="si-studio.css">
+<style>:root{--app:var(--tape-2)} /* the Workbook's own colour (studio icon family) */</style>
 
 </head>
 <body>
@@ -418,7 +420,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     <button class="btn small primary" id="repGo" data-icon="repeat" type="button">Start repeating</button>
     <span class="rep-status" id="repStatus"></span>
   </div>
-  <div class="tabs" role="tablist">
+  <div class="tabs si-tabs" role="tablist">
     <button class="tab" role="tab" data-tab="rehearse" data-icon="play" aria-selected="true">Rehearse</button>
     <button class="tab" role="tab" data-tab="counts" data-icon="list-music" aria-selected="false">Counts &amp; notes</button>
     <button class="tab" role="tab" data-tab="forms" data-icon="users" aria-selected="false">Formations</button>
@@ -697,6 +699,8 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 <script src="i18n.js"></script>
 <script src="vendor/mp4-muxer.js"></script>
 <script src="stagecore.js"></script>
+<script src="si-motion.js"></script>
+<script>/* the studio tools' shared motion: sliders fill with the Workbook's pink, pages slide in */ addEventListener('DOMContentLoaded', () => { if (window.SIMotion) { SIMotion.faders(); SIMotion.watchPages('[id^="tab-"], .screen, .view'); } });</script>
 <script src="icons.js"></script>
 <script src="controls.js"></script>
 <script src="songcore.js"></script>
