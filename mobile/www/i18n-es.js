@@ -621,6 +621,32 @@
   "Starting the player…": "Iniciando el reproductor…",
   "Opening storage…": "Abriendo el almacenamiento…",
   "Reading your numbers…": "Leyendo tus números…",
-  "Opening the dance file…": "Abriendo el archivo de baile…"
+  "Opening the dance file…": "Abriendo el archivo de baile…",
+  // Choreograph for me (choreo.js)
+  "Choreograph for me": "Coreografía automática",
+  "Let the app write steps that fit the music, for the whole song or one part": "La app escribe pasos que encajan con la música, para toda la canción o una parte",
+  "The app writes steps that fit this song: the same steps every chorus, phrases mirrored and then varied, bigger moves where the music is louder, contrast in the bridge, and a held final pose. Style:": "La app escribe pasos que encajan con esta canción: los mismos pasos en cada estribillo, frases repetidas al otro lado y luego variadas, movimientos más grandes donde la música sube, contraste en el puente y una pose final. Estilo:",
+  "(change it at the top). Every move is acted out in the 3D view.": "(cámbialo arriba). Cada movimiento se ve en la vista 3D.",
+  "Fill": "Rellenar", "Level": "Nivel", "Beginner": "Principiante", "Intermediate": "Intermedio", "Advanced": "Avanzado",
+  "The whole song": "Toda la canción", "The picked range": "El rango elegido", "This {} ({})": "Este {} ({})",
+  "Keep notes I've written": "Conservar mis notas", "Plan formations too": "Planear también las formaciones",
+  "A formation at the start of each section that has none": "Una formación al empezar cada sección que no tenga",
+  "Add dancers on the Formations tab first": "Primero añade bailarines en la pestaña Formaciones",
+  "Use these": "Usar estos", "Try another": "Probar otra", "Your note, kept": "Tu nota, conservada", "Formations: {}": "Formaciones: {}",
+  "Every {} there already has a note. Untick \"Keep notes I've written\" to replace them.": "Cada {} ahí ya tiene nota. Desmarca «Conservar mis notas» para cambiarlas.",
+  "Wrote {} {}s and {} formations. Undo takes them back.": "Escribí {} {} y {} formaciones. Deshacer los quita.",
+  "Wrote {} {}s. Undo takes them back.": "Escribí {} {}. Deshacer los quita.",
+  "Opening: start still and build, so the first big move lands with the music.": "Inicio: empieza quieto y crece, para que el primer gran movimiento caiga con la música.",
+  "Verse: a phrase, the same phrase on the other side, then a variation. Repetition with change keeps it learnable.": "Estrofa: una frase, la misma al otro lado y luego una variación. Repetir con cambios la hace fácil de aprender.",
+  "Build: the steps get quicker toward the chorus (diminution), so the energy rises with the music.": "Subida: los pasos se aceleran hacia el estribillo (disminución) y la energía sube con la música.",
+  "Chorus: the signature combination. It comes back every chorus, the way the music does, so the audience recognises it.": "Estribillo: la combinación de firma. Vuelve en cada estribillo, como la música, para que el público la reconozca.",
+  "Last chorus: the same steps, bigger. Jumps and turns are added (embellishment).": "Último estribillo: los mismos pasos, más grandes. Se añaden saltos y giros (adorno).",
+  "Bridge: contrast. Slower moves, a lower level, and rows starting one after another (canon).": "Puente: contraste. Movimientos más lentos, más abajo y filas que empiezan una tras otra (canon).",
+  "Break: a change of texture. Grooves, hits and holds that let the music breathe.": "Pausa: cambio de textura. Grooves, golpes y pausas que dejan respirar la música.",
+  "Ending: wind down and finish in a held pose on the last count.": "Final: baja la energía y termina en una pose en el último tiempo.",
+  "A phrase sized to how loud the music is here, repeated on the other side, then varied.": "Una frase a la medida de la música en este punto, repetida al otro lado y luego variada.",
+  "Motif": "Motivo", "Other side (mirroring)": "Al otro lado (espejo)", "Backwards (retrograde)": "Al revés (retrógrado)", "Half time (augmentation)": "A medio tiempo (aumentación)",
+  "Level change": "Cambio de nivel", "Add a turn or jump (embellishment)": "Añade un giro o salto (adorno)", "Canon by rows": "Canon por filas", "Opening pose": "Pose inicial",
+  "Final pose": "Pose final", "Transition": "Transición", "Build (diminution)": "Subida (disminución)", "Travel into the {}": "Desplázate a {}", "Same as {}": "Igual que {}"
   };
 })(typeof window !== 'undefined' ? window : globalThis);
