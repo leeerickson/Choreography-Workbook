@@ -101,6 +101,35 @@
     return 'conflict';
   }
 
-  const api = { computePeaks, detectTempo, analyzeSong, importPlan };
+  /* Exact beats, from the SI Music Editor (a .dance file's "si" block, kept in a project as beats): every beat's time in
+     seconds, beat 0 = count 1 of the first 8-count. Songs that speed up, slow down or change tempo (medleys) keep their
+     counts. Between beats the time is interpolated; before the first and after the last, the edge spacing carries on. */
+  function beatGrid(B){
+    const n = B.length, first = n > 1 ? B[1] - B[0] : 0.5, last = n > 1 ? B[n-1] - B[n-2] : 0.5;
+    function timeOfBeat(b){
+      if (b <= 0) return B[0] + b*first;
+      if (b >= n-1) return B[n-1] + (b-(n-1))*last;
+      const i = Math.floor(b); return B[i] + (b-i)*(B[i+1]-B[i]);
+    }
+    function beatAt(t){
+      if (t <= B[0]) return (t-B[0])/first;
+      if (t >= B[n-1]) return n-1 + (t-B[n-1])/last;
+      let lo = 0, hi = n-1; while (hi - lo > 1){ const m = (lo+hi) >> 1; if (B[m] <= t) lo = m; else hi = m; }
+      return lo + (t-B[lo])/((B[lo+1]-B[lo]) || 1e-9);
+    }
+    return { beatAt, timeOfBeat, count:n };
+  }
+  /* The exact beats in a .dance file from the SI Music Editor (data.si.beats, in the finished song's time), from count 1
+     of the first 8-count (project.offset) on, or null. */
+  function beatsFromShare(data){
+    const si = data && data.si, p = data && data.project;
+    if (!si || !Array.isArray(si.beats) || si.beats.length < 8 || !p) return null;
+    const off = +p.offset || 0, B = si.beats.map(Number).filter(x => isFinite(x));
+    let i0 = 0; while (i0 < B.length && B[i0] < off - 0.002) i0++;
+    const out = B.slice(i0); for (let i = 1; i < out.length; i++) if (!(out[i] > out[i-1])) return null;
+    return out.length >= 8 ? out : null;
+  }
+
+  const api = { computePeaks, detectTempo, analyzeSong, importPlan, beatGrid, beatsFromShare };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SongCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

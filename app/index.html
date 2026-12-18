@@ -498,7 +498,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
         <div class="panel-head"><h2>Tempo and count 1</h2></div>
         <div class="tempo-grid">
           <span class="label">Tempo</span>
-          <div class="inline"><input id="bpmIn" type="number" min="40" max="240" step="0.1" aria-label="Beats per minute"> <span class="muted">BPM</span>
+          <div class="inline"><input id="bpmIn" type="number" min="40" max="240" step="0.1" aria-label="Beats per minute"> <span class="muted">BPM</span> <span class="chiptag" id="beatsNote" hidden title="This song came from SI Music Editor with every beat mapped, so the counts follow it when the tempo changes. Typing a new tempo or tapping it replaces them with one steady tempo.">Exact beats from SI Music Editor</span>
             <button class="btn small" id="detectBtn" data-icon="refresh-cw" type="button">Detect again</button><button class="btn small" id="tapBtn" data-icon="gauge" type="button">Tap tempo</button></div>
           <span class="label">Count 1</span>
           <div class="inline"><span class="mono" id="offsetVal">0.000 s</span><button class="btn small" id="offMinus" type="button">−10 ms</button><button class="btn small" id="offPlus" type="button">+10 ms</button><button class="btn small" id="here1Btn" data-icon="map-pin" type="button">Count 1 is here</button></div>
@@ -787,7 +787,7 @@ function toWav(buf){
   let o = 44; for (let i=0;i<n;i++){ const s = Math.max(-1,Math.min(1,ch[i])); v.setInt16(o, s<0?s*0x8000:s*0x7fff, true); o+=2; }
   return new Blob([ab], {type:'audio/wav'});
 }
-const {computePeaks, detectTempo, analyzeSong, importPlan} = window.SongCore;
+const {computePeaks, detectTempo, analyzeSong, importPlan, beatGrid, beatsFromShare} = window.SongCore;
 window.__wbTest = {analyzeSong, buildDemo};   // used by the tests
 async function songBuffer(){ if (cur.audio && cur.audio.demo) return demoBuf || await buildDemo(); const m = await getMedia(cur.id+':audio'); if (!m) throw new Error('no music'); return decodeBlob(m); }
 async function decodeBlob(blob){
@@ -845,7 +845,7 @@ function save(){ if (!cur) return; cur.updated = Date.now(); clearTimeout(saveTi
 /* Undo and redo: every change to the number is remembered (changes made within a moment of each other, like typing,
    count as one). Ctrl+Z / Ctrl+Y, the Edit menu, or the buttons on the project bar. */
 const hist = {undo:[], redo:[], last:null, busy:false, timer:null};
-const histFields = p => JSON.stringify({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage || null});
+const histFields = p => JSON.stringify({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, beats:p.beats || null, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage || null});
 function histUI(){ if (!$('undoBtn')) return; $('undoBtn').disabled = !hist.undo.length; $('redoBtn').disabled = !hist.redo.length; }
 function histReset(){ clearTimeout(hist.timer); hist.undo = []; hist.redo = []; hist.last = cur ? histFields(cur) : null; histUI(); }
 function histCommit(){
@@ -873,12 +873,19 @@ const inTextField = () => { const a = document.activeElement; return !!(a && (a.
 /* ================= counting ================= */
 const word = () => cur.phrase === 8 ? '8-count' : `${cur.phrase}-count`;
 const beatLen = () => 60 / cur.bpm;
-const beatAt = t => (t - cur.offset) / beatLen();
-const timeOfBeat = b => cur.offset + b * beatLen();
+// Exact beats from the SI Music Editor (cur.beats: every beat's time, beat 0 = count 1), so songs that change tempo keep
+// their counts. Without them the counts follow one tempo (bpm) from count 1 (offset).
+const grids = new WeakMap();
+const grid = () => { const B = cur.beats; if (!Array.isArray(B) || B.length < 8) return null; let g = grids.get(B); if (!g){ g = beatGrid(B); grids.set(B, g); } return g; };
+const beatAt = t => { const g = grid(); return g ? g.beatAt(t) : (t - cur.offset) / beatLen(); };
+const timeOfBeat = b => { const g = grid(); return g ? g.timeOfBeat(b) : cur.offset + b * beatLen(); };
+// Moving count 1 moves the exact beats with it; a new tempo replaces them with one steady tempo.
+function setOffset(o){ o = Math.max(0, Math.round(o*1000)/1000); if (grid()){ const d = o - cur.offset; cur.beats = cur.beats.map(b => Math.round((b + d)*10000)/10000); } cur.offset = o; }
+function setTempo(bpm){ cur.bpm = bpm; if (cur.beats) cur.beats = null; }
 const phraseTime = p => timeOfBeat((p-1) * cur.phrase);
 const dur = () => UI.duration || (cur.audio && cur.audio.duration) || 60;
-const totalPhrases = () => Math.max(1, Math.floor((dur() - cur.offset) / (beatLen()*cur.phrase) + 0.4));
-function posAt(t){ const beat = Math.floor((t - cur.offset)/beatLen() + 1e-4); if (beat < 0) return {beat, phrase:0, count:0, lead:true}; return {beat, phrase:Math.floor(beat/cur.phrase)+1, count:(beat % cur.phrase)+1, lead:false}; }
+const totalPhrases = () => Math.max(1, Math.floor(beatAt(dur()) / cur.phrase + 0.4));
+function posAt(t){ const beat = Math.floor(beatAt(t) + 1e-4); if (beat < 0) return {beat, phrase:0, count:0, lead:true}; return {beat, phrase:Math.floor(beat/cur.phrase)+1, count:(beat % cur.phrase)+1, lead:false}; }
 function sectionFor(p){ let i=-1; cur.sections.forEach((s,j)=>{ if (s.start <= p) i = j; }); return i; }
 function sectionEnd(i){ return i < cur.sections.length-1 ? cur.sections[i+1].start-1 : totalPhrases(); }
 function beatParts(b){ const phrase = Math.floor(b/cur.phrase)+1, count = ((b % cur.phrase)+cur.phrase)%cur.phrase+1, si = sectionFor(phrase); return {phrase, count, si, inSec: si>=0 ? phrase - cur.sections[si].start + 1 : phrase}; }
@@ -950,7 +957,7 @@ const ptsD = pts => pts.length ? 'M' + pts.map(q => q[0].toFixed(1)+' '+q[1].toF
 /* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
 function motionFigure(t){
   if (!window.SMotion || !SMotion.on || !cur || !(beatLen() > 0)) return null;
-  const bf = (t - cur.offset) / beatLen(), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
+  const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
   const pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); if (!pose) return null;
   const fig = SMotion.figure(pose); return () => fig;
 }
@@ -1137,7 +1144,7 @@ const MIME = {mp3:'audio/mpeg', m4a:'audio/mp4', aac:'audio/aac', wav:'audio/wav
 function fromShare(s, data){
   return {title:s.title || 'Shared project', style:s.style||'Other', bpm:+s.bpm||120, offset:+s.offset||0, phrase:+s.phrase||8,
     sections:Array.isArray(s.sections)&&s.sections.length ? s.sections : [{name:'Intro',start:1}], notes:s.notes||{}, dancers:s.dancers||[], formations:s.formations||[], props:Array.isArray(s.props) ? s.props : [], propsSeeded:true, stage:s.stage && typeof s.stage === 'object' ? s.stage : undefined,
-    audio:s.audio || null, peaks:s.peaks||null, imported:true, from:data.exported};
+    beats:Array.isArray(s.beats) && s.beats.length >= 8 ? s.beats : beatsFromShare(data), audio:s.audio || null, peaks:s.peaks||null, imported:true, from:data.exported};
 }
 async function storeShareMedia(id, p, s, m){
   if (m.audio){ await putMedia(id+':audio', new Blob([m.audio.data], {type:MIME[m.audio.ext]||''})); p.hasAudio = true; if (p.audio) p.audio.demo = false; }
@@ -1359,6 +1366,7 @@ $('pickBtn').addEventListener('click', () => { UI.picking = !UI.picking; UI.pick
 function setStatus(m){ $('status').textContent = m; }
 function updateTempoUI(){
   if (document.activeElement !== $('bpmIn')) $('bpmIn').value = cur.bpm;
+  $('beatsNote').hidden = !grid();
   $('offsetVal').textContent = `${cur.offset.toFixed(3)} s`; $('phraseSel').value = String(cur.phrase);
   document.querySelectorAll('.word').forEach(w => w.textContent = word());
   $('coBtn').textContent = `Count-off ${countoffNums().join(', ')}`;
@@ -1414,16 +1422,16 @@ function renderSheet(){
   markSheet();
 }
 function markSheet(){ const c = posAt(aud.currentTime||0).phrase; document.querySelectorAll('.sheet-row').forEach(r => r.classList.toggle('current', +r.dataset.p === c)); }
-$('bpmIn').addEventListener('change', e => { let v = parseFloat(e.target.value); if (!(v>=40&&v<=240)){ e.target.value = cur.bpm; return; } cur.bpm = Math.round(v*10)/10; save(); renderAll(); setStatus(`Tempo set to ${cur.bpm} BPM. Notes and formations stay on their counts.`); });
-const nudge = d => { cur.offset = Math.max(0, Math.round((cur.offset+d)*1000)/1000); save(); renderAll(); };
+$('bpmIn').addEventListener('change', e => { let v = parseFloat(e.target.value); if (!(v>=40&&v<=240)){ e.target.value = cur.bpm; return; } setTempo(Math.round(v*10)/10); save(); renderAll(); setStatus(`Tempo set to ${cur.bpm} BPM. Notes and formations stay on their counts.`); });
+const nudge = d => { setOffset(cur.offset + d); save(); renderAll(); };
 $('offMinus').addEventListener('click', () => nudge(-0.01));
 $('offPlus').addEventListener('click', () => nudge(0.01));
-$('here1Btn').addEventListener('click', () => { cur.offset = Math.round((aud.currentTime||0)*1000)/1000; save(); renderAll(); setStatus(`Count 1 is now at ${cur.offset.toFixed(2)} s. Music before it shows as lead-in.`); });
+$('here1Btn').addEventListener('click', () => { setOffset(aud.currentTime||0); save(); renderAll(); setStatus(`Count 1 is now at ${cur.offset.toFixed(2)} s. Music before it shows as lead-in.`); });
 $('phraseSel').addEventListener('change', e => { cur.phrase = parseInt(e.target.value,10); save(); renderAll(); });
 let taps = [];
 $('tapBtn').addEventListener('click', () => {
   const now = performance.now(); if (taps.length && now - taps[taps.length-1] > 2000) taps = []; taps.push(now); if (taps.length > 8) taps.shift();
-  if (taps.length >= 4){ const iv = (taps[taps.length-1]-taps[0])/(taps.length-1); let bpm = 60000/iv; if (!aud.paused) bpm *= UI.rate; cur.bpm = Math.round(bpm*10)/10;
+  if (taps.length >= 4){ const iv = (taps[taps.length-1]-taps[0])/(taps.length-1); let bpm = 60000/iv; if (!aud.paused) bpm *= UI.rate; setTempo(Math.round(bpm*10)/10);
     if (!aud.paused){ const t = aud.currentTime, bl = 60/cur.bpm; cur.offset = Math.max(0, Math.round((t - Math.round((t-cur.offset)/bl)*bl)*1000)/1000); }
     save(); renderAll(); setStatus(`Tapped ${cur.bpm} BPM. Keep tapping to refine it.`);
   } else setStatus(`Keep tapping on the beat (${taps.length} of 4)…`);
@@ -1431,7 +1439,7 @@ $('tapBtn').addEventListener('click', () => {
 $('detectBtn').addEventListener('click', async () => {
   setStatus('Reading the beat…');
   try { let buf; if (cur.audio && cur.audio.demo) buf = demoBuf || await buildDemo(); else { const m = await getMedia(cur.id+':audio'); if (!m) throw 0; buf = await decodeBlob(m); }
-    const r = detectTempo(buf); if (!r) throw 0; cur.bpm = r.bpm; cur.offset = r.offset; save(); renderAll(); setStatus(`Detected ${cur.bpm} BPM with count 1 at ${cur.offset.toFixed(2)} s.`);
+    const r = detectTempo(buf); if (!r) throw 0; setTempo(r.bpm); cur.offset = r.offset; save(); renderAll(); setStatus(`Detected ${cur.bpm} BPM with count 1 at ${cur.offset.toFixed(2)} s.`);
   } catch(e){ setStatus("Couldn't read the beat. Use Tap tempo while the song plays."); }
 });
 $('suggestBtn').addEventListener('click', async () => {
@@ -1823,7 +1831,7 @@ $('addDancer').addEventListener('click', () => addDancerNamed(`Dancer ${cur.danc
 
 /* ================= share & print ================= */
 function shareObject(){
-  return {app:'choreo-workbook', format:1, exported:new Date().toISOString(), project:{uid:cur.uid, updated:cur.updated || cur.created || 0, base:cur.base || 0, title:cur.title, style:cur.style, bpm:cur.bpm, offset:cur.offset, phrase:cur.phrase,
+  return {app:'choreo-workbook', format:1, exported:new Date().toISOString(), project:{uid:cur.uid, updated:cur.updated || cur.created || 0, base:cur.base || 0, title:cur.title, style:cur.style, bpm:cur.bpm, offset:cur.offset, beats:grid() ? cur.beats : undefined, phrase:cur.phrase,
     sections:cur.sections, notes:cur.notes, dancers:cur.dancers, formations:cur.formations, props:cur.props, stage:cur.stage || null, peaks:cur.peaks,
     audio:cur.audio ? {name:cur.audio.name, duration:cur.audio.duration, demo:!!cur.audio.demo} : null, video:cur.video ? {name:cur.video.name, offset:cur.video.offset, mirror:cur.video.mirror} : null}};
 }
@@ -2283,7 +2291,7 @@ function drawTimeline(t){
   cur.sections.forEach((s,i) => { const a = X(phraseTime(s.start)), b = i < cur.sections.length-1 ? X(phraseTime(cur.sections[i+1].start)) : W; if (a >= W) return; tg.fillStyle = colors.tapes[i%6]; tg.globalAlpha = .1; tg.fillRect(a,0,b-a,wH); tg.globalAlpha = 1; tg.fillRect(a,wH,b-a,band); });
   if (UI.loop){ const [a,b] = loopTimes(); tg.fillStyle = colors.accent; tg.globalAlpha = .18; tg.fillRect(X(a),0,X(b)-X(a),wH); tg.globalAlpha = 1; }
   const bl = beatLen(), pxB = X(bl); tg.fillStyle = colors.muted;
-  for (let k=0, bt=cur.offset; bt < D; k++, bt += bl){ const x = Math.round(X(bt)); if (k % cur.phrase === 0){ tg.globalAlpha = .5; tg.fillRect(x,0,Math.max(1,dpr),wH); } else if (pxB > 5*dpr){ tg.globalAlpha = .15; tg.fillRect(x, wH*.8, Math.max(1,dpr), wH*.2); } }
+  for (let k=0, bt=timeOfBeat(0); bt < D; k++, bt = timeOfBeat(k)){ const x = Math.round(X(bt)); if (k % cur.phrase === 0){ tg.globalAlpha = .5; tg.fillRect(x,0,Math.max(1,dpr),wH); } else if (pxB > 5*dpr){ tg.globalAlpha = .15; tg.fillRect(x, wH*.8, Math.max(1,dpr), wH*.2); } }
   tg.globalAlpha = 1;
   const px = X(t);
   if (cur.peaks && cur.peaks.length){ const N = cur.peaks.length, mid = wH/2, step = 2*dpr;

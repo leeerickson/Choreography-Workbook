@@ -538,7 +538,7 @@ function demoProject(){
 function danceFields(s, fileName){
   const p = {title:s.title || (fileName || '').replace(/\.dance$/i,'') || 'Number', style:s.style || '', bpm:+s.bpm||120, offset:+s.offset||0, phrase:+s.phrase||8,
     sections:Array.isArray(s.sections) && s.sections.length ? s.sections : [{name:'Song', start:1}], notes:s.notes||{}, dancers:s.dancers||[], formations:s.formations||[], props:Array.isArray(s.props) ? s.props : [],
-    stage:s.stage && typeof s.stage === 'object' ? s.stage : undefined, peaks:s.peaks||null, audio:s.audio||null};
+    stage:s.stage && typeof s.stage === 'object' ? s.stage : undefined, peaks:s.peaks||null, audio:s.audio||null, beats:Array.isArray(s.beats) && s.beats.length >= 8 ? s.beats : null};
   p.formations.forEach(f => { f.props = f.props || {}; });
   return p;
 }
@@ -548,6 +548,7 @@ async function readDance(file){
   let data; try { data = JSON.parse(await pj.async('string')); } catch(e){ toast('That .dance file is damaged.'); return null; }
   if (data.app !== 'choreo-workbook' || !data.project){ toast("That file wasn't made by Choreographers Workbook."); return null; }
   if ((data.format || 1) > 1){ toast('This file needs a newer version of Workbook Player.'); return null; }
+  if (!Array.isArray(data.project.beats)){ const b = SongCore.beatsFromShare(data); if (b) data.project.beats = b; } // exact beats from SI Music Editor
   const media = [];
   for (const e of Object.values(zip.files)){ const m = /^media\/(audio|video)\.([a-z0-9]+)$/i.exec(e.name); if (m) media.push({kind:m[1], ext:m[2].toLowerCase(), e}); }
   return {data, media};
@@ -630,12 +631,19 @@ let cur = null;
 const UI = {rate:1, countoff:true, loop:null, counting:false, follow:'', view:'aud', duration:0, hasAudio:false, vidOn:true, hasVideo:false};
 const word = () => cur.phrase === 8 ? '8-count' : `${cur.phrase}-count`;
 const beatLen = () => 60 / cur.bpm;
-const beatAt = t => (t - cur.offset) / beatLen();
-const timeOfBeat = b => cur.offset + b*beatLen();
+// Exact beats from the SI Music Editor (cur.beats: every beat's time, beat 0 = count 1), so songs that change tempo keep
+// their counts. Without them the counts follow one tempo (bpm) from count 1 (offset).
+const grids = new WeakMap();
+const grid = () => { const B = cur && cur.beats; if (!Array.isArray(B) || B.length < 8) return null; let g = grids.get(B); if (!g){ g = SongCore.beatGrid(B); grids.set(B, g); } return g; };
+const beatAt = t => { const g = grid(); return g ? g.beatAt(t) : (t - cur.offset) / beatLen(); };
+const timeOfBeat = b => { const g = grid(); return g ? g.timeOfBeat(b) : cur.offset + b*beatLen(); };
+// Moving count 1 moves the exact beats with it; a new tempo replaces them with one steady tempo.
+function setOffset(o){ o = Math.max(0, Math.round(o*1000)/1000); if (grid()){ const d = o - cur.offset; cur.beats = cur.beats.map(b => Math.round((b + d)*10000)/10000); } cur.offset = o; }
+function setTempo(bpm){ cur.bpm = bpm; if (cur.beats) cur.beats = null; }
 const phraseTime = p => timeOfBeat((p-1)*cur.phrase);
 const dur = () => UI.duration || (cur.audio && cur.audio.duration) || 60;
-const totalPhrases = () => Math.max(1, Math.floor((dur() - cur.offset)/(beatLen()*cur.phrase) + 0.4));
-function posAt(t){ const beat = Math.floor((t - cur.offset)/beatLen() + 1e-4); return beat < 0 ? {beat, phrase:0, count:0, lead:true} : {beat, phrase:Math.floor(beat/cur.phrase)+1, count:(beat % cur.phrase)+1, lead:false}; }
+const totalPhrases = () => Math.max(1, Math.floor(beatAt(dur())/cur.phrase + 0.4));
+function posAt(t){ const beat = Math.floor(beatAt(t) + 1e-4); return beat < 0 ? {beat, phrase:0, count:0, lead:true} : {beat, phrase:Math.floor(beat/cur.phrase)+1, count:(beat % cur.phrase)+1, lead:false}; }
 function sectionFor(p){ let i = -1; cur.sections.forEach((s,j) => { if (s.start <= p) i = j; }); return i; }
 function sectionEnd(i){ return i < cur.sections.length-1 ? cur.sections[i+1].start-1 : totalPhrases(); }
 function phraseLabel(p){ const i = sectionFor(p); return i < 0 ? `${word()} ${p}` : `${cur.sections[i].name} ${p - cur.sections[i].start + 1}`; }
@@ -666,7 +674,7 @@ if (window.SMotion) SMotion.toggle(cv3, () => { needDraw = true; });   // "Moves
 /* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
 function motionFigure(t){
   if (!window.SMotion || !SMotion.on || !cur || !(beatLen() > 0)) return null;
-  const bf = (t - cur.offset) / beatLen(), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
+  const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
   const pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); if (!pose) return null;
   const fig = SMotion.figure(pose); return () => fig;
 }
@@ -1218,7 +1226,7 @@ const curBeat = () => beatAt(aud.currentTime || 0);
 const nowS = () => stateAt(curBeat());
 const shortBeat = b => { const ph = Math.floor(b/cur.phrase)+1, ct = ((b % cur.phrase)+cur.phrase)%cur.phrase + 1, i = sectionFor(ph); return `${i < 0 ? word() : cur.sections[i].name} ${i < 0 ? ph : ph - cur.sections[i].start + 1}:${ct}`; };
 const nameOfD = id => (cur.dancers.find(d => d.id === id) || {}).name || '';
-const editFields = p => ({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage});
+const editFields = p => ({title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, beats:grid() ? p.beats : undefined, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage});
 
 function saveCur(){ if (!cur) return; cur.updated = Date.now(); clearTimeout(editSave); const p = cur; editSave = setTimeout(() => { editSave = null; putProject(p); }, 300); }
 function flushSave(){ if (editSave){ clearTimeout(editSave); editSave = null; if (cur) putProject(cur); } }
@@ -1437,21 +1445,21 @@ const SHEETS = {
     bind: r => {
       on(r, '#sTitle', 'change', e => change(() => { cur.title = e.target.value.trim() || 'Untitled'; }));
       on(r, '#sStyle', 'change', e => change(() => { cur.style = e.target.value.trim(); }));
-      on(r, '#sBpm', 'change', e => { const v = parseFloat(e.target.value); if (!(v >= 40 && v <= 240)){ renderSheet(); return; } change(() => { cur.bpm = Math.round(v*10)/10; }); });
+      on(r, '#sBpm', 'change', e => { const v = parseFloat(e.target.value); if (!(v >= 40 && v <= 240)){ renderSheet(); return; } change(() => { setTempo(Math.round(v*10)/10); }); });
       on(r, '#sTap', 'click', () => {
         const now = performance.now(), T = tapState.taps; if (T.length && now - T[T.length-1] > 2000) T.length = 0; T.push(now); if (T.length > 8) T.shift();
-        if (T.length >= 4){ let bpm = 60000/((T[T.length-1] - T[0])/(T.length-1)); if (!aud.paused) bpm *= UI.rate; snap(); cur.bpm = Math.round(bpm*10)/10;
+        if (T.length >= 4){ let bpm = 60000/((T[T.length-1] - T[0])/(T.length-1)); if (!aud.paused) bpm *= UI.rate; snap(); setTempo(Math.round(bpm*10)/10);
           if (!aud.paused){ const t = aud.currentTime, bl = 60/cur.bpm; cur.offset = Math.max(0, Math.round((t - Math.round((t - cur.offset)/bl)*bl)*1000)/1000); }
           tapState.msg = `Tapped ${cur.bpm} BPM. Keep tapping to refine it.`; afterChange(); }
         else { tapState.msg = `Keep tapping on the beat (${T.length} of 4)…`; r.querySelector('#sStatus').textContent = tapState.msg; }
       });
       on(r, '#sDetect', 'click', async () => { r.querySelector('#sStatus').textContent = 'Listening to the song…';
         try { const buf = await songBuffer(), t = SongCore.detectTempo(buf); if (!t) throw 0; const a = SongCore.analyzeSong(buf, t.bpm, t.offset, cur.phrase);
-          change(() => { cur.bpm = t.bpm; cur.offset = Math.round((a ? a.offset : t.offset)*1000)/1000; }); tapState.msg = `Found ${cur.bpm} BPM with count 1 at ${cur.offset.toFixed(2)} s.`; renderSheet(); }
+          change(() => { setTempo(t.bpm); cur.offset = Math.round((a ? a.offset : t.offset)*1000)/1000; }); tapState.msg = `Found ${cur.bpm} BPM with count 1 at ${cur.offset.toFixed(2)} s.`; renderSheet(); }
         catch(e){ tapState.msg = "Couldn't read the beat. Use Tap tempo while the song plays."; renderSheet(); } });
-      on(r, '#sOm', 'click', () => change(() => { cur.offset = Math.max(0, Math.round((cur.offset - 0.01)*1000)/1000); }));
-      on(r, '#sOp', 'click', () => change(() => { cur.offset = Math.round((cur.offset + 0.01)*1000)/1000; }));
-      on(r, '#sHere', 'click', () => change(() => { cur.offset = Math.round((aud.currentTime || 0)*1000)/1000; tapState.msg = `Count 1 is now at ${cur.offset.toFixed(2)} s.`; }));
+      on(r, '#sOm', 'click', () => change(() => { setOffset(cur.offset - 0.01); }));
+      on(r, '#sOp', 'click', () => change(() => { setOffset(cur.offset + 0.01); }));
+      on(r, '#sHere', 'click', () => change(() => { setOffset(aud.currentTime || 0); tapState.msg = `Count 1 is now at ${cur.offset.toFixed(2)} s.`; }));
       on(r, '#sPlay', 'click', () => { togglePlay(); setTimeout(renderSheet, 80); });
       on(r, '#sPhrase', 'change', e => change(() => { cur.phrase = parseInt(e.target.value, 10); }));
       r.querySelectorAll('[data-sn]').forEach(el => el.addEventListener('change', () => change(() => { cur.sections[+el.dataset.sn].name = el.value.trim() || 'Untitled'; })));
