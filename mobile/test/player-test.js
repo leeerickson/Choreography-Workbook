@@ -34,6 +34,11 @@ const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript',
   ok(spl && await page.evaluate(() => document.documentElement.style.overflow === ''), 'a startup screen shows the progress, then goes away');
   await page.waitForSelector('#songs');
   ok((await page.textContent('#songs')).includes('No numbers yet'), 'empty library explains what to do');
+  const bar = await page.evaluate(() => { const n = document.querySelector('#stepSlot .si-steps'); return n && [...n.querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('here') ? '*' : '')).join(); });
+  ok(bar === 'Music,Dance*,Practise,Show', `the studio step bar shows step 2, Dance (${bar})`);
+  await page.click('#stepSlot [data-step=practise]'); await page.waitForTimeout(150);
+  ok(/SI Class Player/.test(await page.textContent('.si-step-card')), 'Practise points to SI Class Player');
+  await page.keyboard.press('Escape');
 
   await page.setInputFiles('#openFile', dance);
   await page.waitForSelector('.song');

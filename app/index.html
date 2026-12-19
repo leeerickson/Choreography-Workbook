@@ -46,6 +46,7 @@ button,input,select,textarea{font:inherit; color:inherit}
 :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .wrap{max-width:1320px; margin:0 auto}
 .top{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; padding-block:16px 14px}
+#stepSlot{display:inline-flex}
 .brand{display:flex; align-items:center; gap:12px; background:none; border:none; padding:0; cursor:pointer; text-align:left}
 .brand-mark{display:grid; gap:3px}
 .brand-mark span{display:block; width:26px; height:6px; border-radius:1px; transform:rotate(-6deg)}
@@ -352,6 +353,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
     <span><span class="brand-name" style="display:block">Choreographers <span class="hl">Workbook</span></span><span class="si-by">by Streaming Idiot</span><span class="brand-sub" style="display:block">Build, rehearse, print and share. No login; everything stays on this PC.</span></span>
   </button>
+  <span id="stepSlot"></span>
 </header>
 
 <div class="banner upd-banner" id="updBanner" hidden><span id="updText"></span><span class="inline" id="updActs"></span><button class="x" id="updClose" type="button" aria-label="Hide">✕</button></div>
@@ -1887,6 +1889,19 @@ function shareForUi(){
     : 'The show copy brings the music, so it includes everything.';
 }
 $('shareFor').addEventListener('change', shareForUi);
+// the studio step bar: Music, Dance, Practise, Show. The Workbook is step 2.
+if (window.SIMotion && SIMotion.stepBar){
+  const share = kind => () => { $('shareFor').value = kind; setTab('share'); shareForUi(); $('shareFor').focus(); };
+  const open = async () => { if (cur) await closeProject(); $('importBtn').click(); };
+  $('stepSlot').append(SIMotion.stepBar('dance', {
+    music: { text: 'Make and cut the music in SI Music Editor. Its Save tab has "Save and send to Workbook". Open that .dance here.', label: 'Open a .dance…', run: open },
+    dance: { text: "You're here: step 2 of 4. Make the counts, notes and formations for the song." },
+    get practise(){ return cur ? { text: 'Send a practice copy to your dancers. They open it in SI Class Player on their phone.', label: 'Make a practice copy', run: share('student') }
+      : { text: 'Open a song first. Then Share & print makes a practice copy for SI Class Player.' }; },
+    get show(){ return cur ? { text: 'Send a show copy to the show computer and add it in Recital Show Player.', label: 'Make a show copy', run: share('show') }
+      : { text: 'Open a song first. Then Share & print makes a show copy for Recital Show Player.' }; }
+  }));
+}
 document.querySelector('[data-tab="share"]').addEventListener('click', shareForUi);
 $('revealShare').addEventListener('click', () => { if (lastSharePath) window.workbook.reveal(lastSharePath); });
 
