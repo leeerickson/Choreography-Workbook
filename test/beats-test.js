@@ -1,6 +1,6 @@
 // Exact beats from an SI Music Editor .dance file: a song that changes tempo keeps its counts.
 const SC = require('../app/songcore.js');
-let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c && process.env.CI) console.log('::error::' + String(m).replace(/\r?\n/g, ' ')); if (!c) fail++; };
 // 16 beats at 120 BPM, then 16 at 90 BPM, starting 1.0 s in; a pickup beat at 0.5 s before count 1.
 const beats = [0.5]; let t = 1.0;
 for (let i = 0; i < 16; i++) { beats.push(t); t += 0.5; }

@@ -10,7 +10,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
-  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c && process.env.CI) console.log('::error::' + String(m).replace(/\r?\n/g, ' ')); if (!c) process.exitCode = 1; };
 
   await win.waitForSelector('.card'); await win.click('.card [data-a="open"]');
   await win.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });
@@ -106,4 +106,4 @@ const path = require('path'), fs = require('fs'), os = require('os');
   ok((await win.$$('#paper .pcue')).length === await win.evaluate(() => wbCur.dancers.length), 'Cue sheet for every dancer adds one page each');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await app.close();
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); if (process.env.CI) console.log('::error::' + String(e && e.stack || e).replace(/\r?\n/g, ' ').slice(0, 900)); process.exit(1); });

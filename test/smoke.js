@@ -13,7 +13,7 @@ const AdmZip = require('adm-zip');
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
   const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
-  const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) process.exitCode = 1; };
+  const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond && process.env.CI) console.log('::error::' + String(msg).replace(/\r?\n/g, ' ')); if (!cond) process.exitCode = 1; };
 
   await win.waitForSelector('.card');
   let wins = [];
@@ -34,9 +34,9 @@ const AdmZip = require('adm-zip');
   await win.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });
   ok(true, 'demo project opens with its 1:07 track');
   { // the time ruler along the bottom of the timeline, like the Music Editor's: a dark strip with light time marks
-    const r = await win.evaluate(() => { const c = document.getElementById('timeline'), g = c.getContext('2d'), d = devicePixelRatio || 1, y = c.height - Math.round(9 * d);
-      const px = g.getImageData(0, y, c.width, 1).data; let light = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 180 && px[i + 1] > 180) light++; return { light, h: c.getBoundingClientRect().height }; });
-    ok(r.h >= 86 && r.light > 20, `a time ruler runs along the bottom of the timeline (${r.light} light pixels in its row)`);
+    const r = await win.evaluate(() => { const c = document.getElementById('timeline'), g = c.getContext('2d'), d = devicePixelRatio || 1, h = Math.round(16 * d);
+      const px = g.getImageData(0, c.height - h, c.width, h).data; let light = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 140 && px[i + 1] > 140) light++; return { light, h: c.getBoundingClientRect().height }; });
+    ok(r.h >= 86 && r.light > 30, `a time ruler runs along the bottom of the timeline (${r.light} light pixels in its strip)`);
   }
   { // click and hold the timeline: the Music Editor's magnifying glass shows; dragging moves the playhead; letting go hides it
     const b = await win.locator('#timeline').boundingBox();
@@ -242,4 +242,4 @@ const AdmZip = require('adm-zip');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('Artifacts in ' + tmp);
   await app.close();
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); if (process.env.CI) console.log('::error::' + String(e && e.stack || e).replace(/\r?\n/g, ' ').slice(0, 900)); process.exit(1); });

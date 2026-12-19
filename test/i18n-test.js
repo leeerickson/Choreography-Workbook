@@ -9,7 +9,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
   const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
-  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c && process.env.CI) console.log('::error::' + String(m).replace(/\r?\n/g, ' ')); if (!c) process.exitCode = 1; };
   try {
     await win.waitForSelector('.card');
     await win.selectOption('select[data-lang-picker]', 'es');
@@ -36,6 +36,6 @@ const path = require('path'), fs = require('fs'), os = require('os');
     console.log(`  (${missing.length} bits of text without a translation, mostly names and notes)`);
     await win.selectOption('select[data-lang-picker]', 'en').catch(() => {});
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
-  } catch (e) { console.log('FAIL ' + e.message); process.exitCode = 1; }
+  } catch (e) { console.log('FAIL ' + e.message); if (process.env.CI) console.log('::error::' + e.message.replace(/\r?\n/g, ' ')); process.exitCode = 1; }
   await app.close();
 })();
