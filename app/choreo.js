@@ -22,6 +22,7 @@
      opts:  {from, to (phrases, inclusive; default whole song), level 1-3, keep (keep notes already written),
              forms (plan formations), seed}
      rows:  [{p, section, role, text, why, kept}]   formations: [{name, at (beat), travel, kind, stagger}]
+   SChoreo.styleOf(text)         a typed style matched to one it knows ("hip hop" -> 'Hip-hop')
    SChoreo.STYLES                the styles it knows (the Style list of a number); others use a general mix
    SChoreo.roleOf(name)          'intro' | 'verse' | 'pre' | 'chorus' | 'bridge' | 'break' | 'outro' | 'other' */
 (function (root) {
@@ -65,7 +66,10 @@
   };
   POOLS['Lyrical'] = POOLS['Contemporary'];
   const STYLES = Object.keys(POOLS);
-  const poolFor = style => POOLS[style] || COMMON.concat(POOLS['Jazz'].filter(m => !COMMON.some(c => c.n === m.n)));
+  // the style as typed ("hip hop", "contemporary jazz") matched to a list, else a general mix
+  const squash = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+  const styleOf = style => STYLES.find(k => squash(k) === squash(style)) || STYLES.find(k => squash(style).includes(squash(k))) || style;
+  const poolFor = style => POOLS[styleOf(style)] || COMMON.concat(POOLS['Jazz'].filter(m => !COMMON.some(c => c.n === m.n)));
   // where to go low, by style (level change)
   const LOW = { 'Ballet': ['Plié'], 'Tap': ['Heel drop'], 'Hip-hop': ['Knee drop', 'Body wave'], 'Ballroom': ['Lunge'], 'Musical theatre': ['Lunge'] };
   const lowFor = style => LOW[style] || ['Contraction', 'Body roll', 'Lunge'];
@@ -183,7 +187,7 @@
 
   function plan(input, opts) {
     opts = opts || {};
-    const per = input.per || 8, total = Math.max(1, input.total | 0), style = input.style || 'Other', pool = poolFor(style), level = Math.max(1, Math.min(3, opts.level || 1));
+    const per = input.per || 8, total = Math.max(1, input.total | 0), style = styleOf(input.style || 'Other'), pool = poolFor(style), level = Math.max(1, Math.min(3, opts.level || 1));
     const seed = (opts.seed >>> 0) || 1, from = Math.max(1, opts.from || 1), to = Math.min(total, opts.to || total), have = input.notes || {}, energy = input.energy;
     const secs = (input.sections && input.sections.length ? input.sections : [{ name: 'Dance', start: 1 }]).map(s => ({ ...s })).sort((a, b) => a.start - b.start);
     secs.forEach((s, i) => { s.end = i < secs.length - 1 ? secs[i + 1].start - 1 : total; s.role = roleOf(s.name); s.key = keyOf(s.name); s.i = i; });
@@ -205,6 +209,7 @@
         const r = rng(seed ^ hash('form' + s.key));
         let kind = shapeOfKey[s.key] || pick(r, SHAPES[s.role] || SHAPES.other);
         if (s.final) kind = 'v';
+        if (kind === 'diamond' && ![4, 8, 9].includes(input.dancers)) kind = 'v';   // the diamond shape only reads as a diamond for 4, 8 or 9 dancers
         const prev = formations[formations.length - 1];
         if (prev && prev.kind === kind && !shapeOfKey[s.key]) kind = (SHAPES[s.role] || SHAPES.other).find(k => k !== kind) || kind;
         shapeOfKey[s.key] = shapeOfKey[s.key] || kind;
@@ -274,5 +279,5 @@
     return { notes, rows, sections, formations };
   }
 
-  root.SChoreo = { plan, roleOf, STYLES, POOLS, COMMON, WHY };
+  root.SChoreo = { plan, roleOf, styleOf, STYLES, POOLS, COMMON, WHY };
 })(typeof window !== 'undefined' ? window : globalThis);
