@@ -2821,7 +2821,7 @@ document.addEventListener('keydown', e => {
 /* ================= updates =================
    Like the Recital Show Player: a newer build on GitHub is offered in a banner (never while music is playing).
    Download, then Install; Install saves your work, closes the app and runs the installer. */
-const upd = {checking:false};
+const upd = {checking:false, downloading:false};   // progress messages can arrive after the download's answer: only show them while it runs
 async function checkUpdates(byHand){
   if (upd.checking || !window.workbook.updateCheck) return; upd.checking = true;
   try {
@@ -2843,7 +2843,8 @@ function offerUpdate(r){
 }
 async function downloadUpdate(){
   updBanner('Downloading the new version…');
-  const r = await window.workbook.updateDownload();
+  upd.downloading = true;
+  const r = await window.workbook.updateDownload().finally(() => { upd.downloading = false; });
   if (!r.ok){ updBanner(`The download didn't finish: ${r.error}`, [['Try again', downloadUpdate, true]]); return; }
   updBanner(r.portable ? 'The new version is downloaded. Show it to find the new file, and use it from now on.'
     : navigator.platform.startsWith('Mac') ? 'The new version is downloaded. Install opens it: drag the app into Applications.' : 'The new version is downloaded. Install saves your work, closes Choreographers Workbook and runs the installer.',
@@ -2854,7 +2855,7 @@ async function installUpdate(){
   const r = await window.workbook.updateInstall();
   if (!r.ok) toast(`Couldn't install: ${r.error}`);
 }
-if (window.workbook.onUpdateProgress) window.workbook.onUpdateProgress(p => { if (p) $('updText').textContent = `Downloading the new version… ${Math.round(p*100)}%`; });
+if (window.workbook.onUpdateProgress) window.workbook.onUpdateProgress(p => { if (p && upd.downloading) $('updText').textContent = `Downloading the new version… ${Math.round(p*100)}%`; });
 $('updClose').addEventListener('click', () => { $('updBanner').hidden = true; });
 $('updNow').addEventListener('click', () => checkUpdates(true));
 $('updChk').addEventListener('change', e => setMeta('updOn', e.target.checked));
