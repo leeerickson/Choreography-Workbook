@@ -451,6 +451,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 <script src="vendor/jszip.min.js"></script>
 <script src="stagecore.js"></script>
 <script src="si-motion.js"></script>
+<script src="si-processed.js"></script>
 <script>/* the studio tools' shared motion: sliders fill with the Workbook's pink, pages slide in */ addEventListener('DOMContentLoaded', () => { if (window.SIMotion) { SIMotion.faders(); SIMotion.watchPages('[id^="tab-"], .screen, .view'); } });</script>
 <script>/* the studio step bar: Music, Dance, Practise, Show. The Workbook is step 2. */
 addEventListener('DOMContentLoaded', () => {
@@ -990,7 +991,7 @@ async function closeSong(){ if (UI.editing) setEditing(false); flushSave(); if (
 $('backBtn').addEventListener('click', () => { if (history.state && history.state.v === 'song') history.back(); else closeSong(); });
 $('musicFile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-  await putMedia(cur.id + ':audio', f); cur.hasAudio = true; if (cur.audio) cur.audio.demo = false; await putProject(cur);
+  await putMedia(cur.id + ':audio', f); cur.hasAudio = true; if (cur.audio){ cur.audio.demo = false; cur.audio.processed = await fxNote(f); } await putProject(cur);
   if (audioUrl) URL.revokeObjectURL(audioUrl); audioUrl = URL.createObjectURL(f); aud.src = audioUrl; aud.load(); UI.hasAudio = true;
   $('musicBanner').hidden = true; $('playBtn').disabled = false;
   aud.addEventListener('loadedmetadata', () => { const want = cur && cur.audio && cur.audio.duration; toast(want && Math.abs(aud.duration - want) > 2 ? `Music added, but it's ${fmt(aud.duration)} long and the original was ${fmt(want)}. It may be a different version.` : 'Music added. The counts line up.'); }, {once:true});
@@ -1747,7 +1748,7 @@ const SHEETS = {
 async function shareDance(full){
   flushSave(); const p = cur;
   const project = {uid:p.uid, updated:p.updated || p.added || 0, base:p.base || 0, title:p.title, style:p.style, bpm:p.bpm, offset:p.offset, phrase:p.phrase, sections:p.sections, notes:p.notes, dancers:p.dancers, formations:p.formations, props:p.props, stage:p.stage || null, peaks:p.peaks || null,
-    audio:p.audio ? {name:p.audio.name, duration:p.audio.duration, demo:!!p.audio.demo} : null, video:p.video ? {name:p.video.name, offset:p.video.offset || 0, mirror:!!p.video.mirror} : null};
+    audio:p.audio ? {name:p.audio.name, duration:p.audio.duration, demo:!!p.audio.demo, ...(p.audio.processed ? {processed:p.audio.processed} : {})} : null, video:p.video ? {name:p.video.name, offset:p.video.offset || 0, mirror:!!p.video.mirror} : null};
   const zip = new JSZip(); zip.file('project.json', JSON.stringify({app:'choreo-workbook', format:1, exported:new Date().toISOString(), project}, null, 1));
   const ext = (b, name, dflt) => { const m = /\.([a-z0-9]{1,5})$/i.exec(name || ''); if (m) return m[1].toLowerCase(); const t = (b.type || '').split('/')[1] || dflt; return t.replace('mpeg', 'mp3').replace('quicktime', 'mov').replace(/;.*/, ''); };
   if (full){
@@ -1772,12 +1773,13 @@ async function saveFileOut(blob, file, title){
 }
 
 /* a new number from a song on the phone */
+const fxNote = async f => { try { return SIProcessed.fromBytes(new Uint8Array(await f.slice(0, SIProcessed.HEAD).arrayBuffer())) || undefined; } catch(_){ return undefined; } }; // Music Editor's note: Fixer/Verb already in the song (DANCE-FORMAT.md)
 $('newSong').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
   toast('Listening to the song…');
   const id = uid('p'), isVideo = (f.type || '').startsWith('video');
   const p = {id, uid:uid('u'), updated:Date.now(), added:Date.now(), title:f.name.replace(/\.[^.]+$/, ''), style:'', bpm:120, offset:0, phrase:8, sections:[{name:'Intro', start:1}], notes:{}, dancers:[], formations:[], props:[],
-    audio:{name:f.name, duration:0}, hasAudio:true, peaks:null, video:isVideo ? {name:f.name, offset:0, mirror:false} : null};
+    audio:{name:f.name, duration:0, processed:await fxNote(f)}, hasAudio:true, peaks:null, video:isVideo ? {name:f.name, offset:0, mirror:false} : null};
   let found = '';
   try { const buf = await decodeBlob(f); p.peaks = peaksOf(buf); p.audio.duration = Math.round(buf.duration*100)/100; const t = SongCore.detectTempo(buf);
     if (t){ p.bpm = t.bpm; p.offset = t.offset; const a = SongCore.analyzeSong(buf, p.bpm, p.offset, p.phrase); if (a){ p.offset = Math.round(a.offset*1000)/1000; if (a.sections && a.sections.length > 1){ p.sections = a.sections; found = ` and ${a.sections.length} sections`; } } } }

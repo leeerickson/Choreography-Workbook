@@ -719,6 +719,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 <script src="vendor/mp4-muxer.js"></script>
 <script src="stagecore.js"></script>
 <script src="si-motion.js"></script>
+<script src="si-processed.js"></script>
 <script>/* the studio tools' shared motion: sliders fill with the Workbook's pink, pages slide in */ addEventListener('DOMContentLoaded', () => { if (window.SIMotion) { SIMotion.faders(); SIMotion.watchPages('[id^="tab-"], .screen, .view'); } });</script>
 <script src="icons.js"></script>
 <script src="controls.js"></script>
@@ -1147,12 +1148,13 @@ async function duplicate(p){
   for (const k of ['audio','video']){ const m = await getMedia(p.id+':'+k); if (m) await putMedia(c.id+':'+k, m); }
   await putProject(c); toast(`Made a copy: ${c.title}.`); refreshLib();
 }
+const fxNote = async f => { try { return SIProcessed.fromBytes(new Uint8Array(await f.slice(0, SIProcessed.HEAD).arrayBuffer())) || undefined; } catch(_){ return undefined; } }; // Music Editor's note: Fixer/Verb already in the song (DANCE-FORMAT.md)
 $('newFile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = '';
   toast('Reading the beat…');
   const id = uid('p'), isVideo = (f.type||'').startsWith('video');
   const p = {id, uid:uid('u'), updated:Date.now(), title:f.name.replace(/\.[^.]+$/,''), style:'Jazz', created:Date.now(), opened:Date.now(), bpm:120, offset:0, phrase:8,
-    sections:[{name:'Intro',start:1}], notes:{}, dancers:[], formations:[], audio:{name:f.name, duration:0}, hasAudio:true, peaks:null, video:isVideo ? {name:f.name, offset:0, mirror:false} : null};
+    sections:[{name:'Intro',start:1}], notes:{}, dancers:[], formations:[], audio:{name:f.name, duration:0, processed:await fxNote(f)}, hasAudio:true, peaks:null, video:isVideo ? {name:f.name, offset:0, mirror:false} : null};
   try { const buf = await decodeBlob(f); p.peaks = computePeaks(buf); p.audio.duration = Math.round(buf.duration*100)/100; const r = detectTempo(buf); if (r){ p.bpm = r.bpm; p.offset = r.offset; const a = analyzeSong(buf, p.bpm, p.offset, p.phrase); if (a){ p.offset = Math.round(a.offset*1000)/1000; if (a.sections && a.sections.length > 1){ p.sections = a.sections; p.autoSections = true; } } } }
   catch(err){ toast("Couldn't read the beat from this file. You can tap the tempo inside the project."); }
   await putMedia(id+':audio', f); if (isVideo) await putMedia(id+':video', f);
@@ -1255,12 +1257,12 @@ $('pTitle').addEventListener('input', e => { cur.title = e.target.value || 'Unti
 $('pStyle').addEventListener('change', e => { cur.style = e.target.value; save(); });
 $('attachFile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = '';
-  let msg = 'Music added.';
+  let msg = 'Music added.'; const processed = await fxNote(f);
   try { const buf = await decodeBlob(f); const d = buf.duration; if (!cur.peaks) cur.peaks = computePeaks(buf);
     if (cur.audio && cur.audio.duration && Math.abs(d - cur.audio.duration) > 2) msg = `Music added, but it is ${fmt(d)} long and the original was ${fmt(cur.audio.duration)}. It may be a different version, so check count 1.`;
     else msg = 'Music added and it matches the original length. Counts, notes and formations line up.';
-    cur.audio = Object.assign({}, cur.audio || {}, {name:f.name, duration:Math.round(d*100)/100, demo:false});
-  } catch(err){ msg = "Music added, but its beat couldn't be read."; cur.audio = Object.assign({}, cur.audio || {}, {name:f.name, demo:false}); }
+    cur.audio = Object.assign({}, cur.audio || {}, {name:f.name, duration:Math.round(d*100)/100, demo:false, processed});
+  } catch(err){ msg = "Music added, but its beat couldn't be read."; cur.audio = Object.assign({}, cur.audio || {}, {name:f.name, demo:false, processed}); }
   await putMedia(cur.id+':audio', f); cur.hasAudio = true; save();
   if (audioUrl) URL.revokeObjectURL(audioUrl); audioUrl = URL.createObjectURL(f); aud.src = audioUrl; aud.load(); UI.hasAudio = true;
   updateMusicBanner(); renderAll(); toast(msg);
@@ -1853,7 +1855,7 @@ $('addDancer').addEventListener('click', () => addDancerNamed(`Dancer ${cur.danc
 function shareObject(){
   return {app:'choreo-workbook', format:1, exported:new Date().toISOString(), project:{uid:cur.uid, updated:cur.updated || cur.created || 0, base:cur.base || 0, title:cur.title, style:cur.style, bpm:cur.bpm, offset:cur.offset, beats:grid() ? cur.beats : undefined, phrase:cur.phrase,
     sections:cur.sections, notes:cur.notes, dancers:cur.dancers, formations:cur.formations, props:cur.props, stage:cur.stage || null, peaks:cur.peaks,
-    audio:cur.audio ? {name:cur.audio.name, duration:cur.audio.duration, demo:!!cur.audio.demo} : null, video:cur.video ? {name:cur.video.name, offset:cur.video.offset, mirror:cur.video.mirror} : null}};
+    audio:cur.audio ? {name:cur.audio.name, duration:cur.audio.duration, demo:!!cur.audio.demo, ...(cur.audio.processed ? {processed:cur.audio.processed} : {})} : null, video:cur.video ? {name:cur.video.name, offset:cur.video.offset, mirror:cur.video.mirror} : null}};
 }
 let lastSharePath = null;
 $('makeShare').addEventListener('click', async () => {
