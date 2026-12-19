@@ -28,7 +28,7 @@ const http = require('http'), path = require('path'), fs = require('fs'), os = r
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`], env });
   const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
-  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c && process.env.CI) console.log('::error::' + String(m).replace(/\r?\n/g, ' ')); if (!c) process.exitCode = 1; };
 
   await win.waitForSelector('#updBanner:not([hidden])', { timeout: 20000 });
   const text = await win.textContent('#updText');
@@ -43,4 +43,4 @@ const http = require('http'), path = require('path'), fs = require('fs'), os = r
   ok((await win.textContent('#updMsg')).includes('9.9.9'), 'Check now in the library says which version is available');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await app.close(); server.close();
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); if (process.env.CI) console.log('::error::' + String(e && e.stack || e).replace(/\r?\n/g, ' ').slice(0, 900)); process.exit(1); });

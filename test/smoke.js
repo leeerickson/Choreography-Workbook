@@ -13,7 +13,7 @@ const AdmZip = require('adm-zip');
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
   const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
-  const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) process.exitCode = 1; };
+  const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond && process.env.CI) console.log('::error::' + String(msg).replace(/\r?\n/g, ' ')); if (!cond) process.exitCode = 1; };
 
   await win.waitForSelector('.card');
   let wins = [];
@@ -242,4 +242,4 @@ const AdmZip = require('adm-zip');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log('Artifacts in ' + tmp);
   await app.close();
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); if (process.env.CI) console.log('::error::' + String(e && e.stack || e).replace(/\r?\n/g, ' ').slice(0, 900)); process.exit(1); });

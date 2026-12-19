@@ -8,7 +8,7 @@ require('../app/moves.js'); require('../app/motion.js'); require('../app/choreo.
 const { SChoreo, SMotion } = globalThis;
 
 (async () => {
-  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c && process.env.CI) console.log('::error::' + String(m).replace(/\r?\n/g, ' ')); if (!c) process.exitCode = 1; };
   // the engine on its own
   const names = new Set(SMotion.NAMES), bad = [];
   Object.entries(SChoreo.POOLS).forEach(([k, v]) => v.concat(SChoreo.COMMON).forEach(m => { if (!names.has(m.n)) bad.push(`${k}: ${m.n}`); }));
@@ -85,6 +85,6 @@ const { SChoreo, SMotion } = globalThis;
         await win.screenshot({ path: path.join(shots, 'choreograph-3d.png') }); }
     } else console.log('  (no test song found; skipped the real-song part)');
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
-  } catch (e) { console.log('FAIL ' + e.message); process.exitCode = 1; }
+  } catch (e) { console.log('FAIL ' + e.message); if (process.env.CI) console.log('::error::' + e.message.replace(/\r?\n/g, ' ')); process.exitCode = 1; }
   await app.close();
 })();

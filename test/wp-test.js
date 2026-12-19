@@ -29,7 +29,7 @@ const http = require('http'), path = require('path'), fs = require('fs'), os = r
   const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
   const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
-  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c && process.env.CI) console.log('::error::' + String(m).replace(/\r?\n/g, ' ')); if (!c) process.exitCode = 1; };
   try {
     await win.waitForSelector('.card'); await win.click('.card [data-a="open"]');
     await win.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });
@@ -54,6 +54,6 @@ const http = require('http'), path = require('path'), fs = require('fs'), os = r
     await win.click('#wpOut'); await win.waitForTimeout(300);
     ok(await win.isVisible('#wpSignIn') && !fs.existsSync(path.join(tmp, 'profile', 'wordpress.json')), 'Sign out forgets the site and password');
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
-  } catch (e) { console.log('FAIL ' + e.message); process.exitCode = 1; }
+  } catch (e) { console.log('FAIL ' + e.message); if (process.env.CI) console.log('::error::' + e.message.replace(/\r?\n/g, ' ')); process.exitCode = 1; }
   await app.close(); server.close();
 })();
