@@ -38,6 +38,7 @@ button,input,select{font:inherit; color:inherit}
 h1,h2{font-family:var(--f-display); margin:0}
 h2{font-stretch:112%; font-weight:750; font-size:13px; letter-spacing:.07em; text-transform:uppercase}
 .top{display:flex; align-items:center; gap:10px; padding:12px 0 10px; min-height:56px}
+.step-slot{margin:0 0 12px}.step-slot .si-steps{max-width:100%; flex-wrap:wrap}
 .brand-mark{display:grid; gap:3px; flex:0 0 auto}
 .brand-mark span{display:block; width:24px; height:5px; border-radius:1px; transform:rotate(-6deg)}
 .brand-mark span:nth-child(1){background:var(--tape-2)} .brand-mark span:nth-child(2){background:var(--tape-3); margin-left:4px} .brand-mark span:nth-child(3){background:var(--tape-1)} /* leads with pink, like the icon */
@@ -273,6 +274,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
   <div class="hero">
     <h1>Your numbers</h1>
     <p>Open a .dance file a teacher sent you and rehearse it: counts, notes, formations, props and video.</p>
+    <div id="stepSlot" class="step-slot"></div>
     <div class="row">
       <label class="btn primary" for="openFile" data-icon="folder-open">Open a .dance file</label>
       <label class="btn" for="newSong" data-icon="music" id="newSongLbl">New number from a song</label>
@@ -450,6 +452,17 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 <script src="stagecore.js"></script>
 <script src="si-motion.js"></script>
 <script>/* the studio tools' shared motion: sliders fill with the Workbook's pink, pages slide in */ addEventListener('DOMContentLoaded', () => { if (window.SIMotion) { SIMotion.faders(); SIMotion.watchPages('[id^="tab-"], .screen, .view'); } });</script>
+<script>/* the studio step bar: Music, Dance, Practise, Show. The Workbook is step 2. */
+addEventListener('DOMContentLoaded', () => {
+  const slot = document.getElementById('stepSlot');
+  if (!slot || !window.SIMotion || !SIMotion.stepBar) return;
+  slot.append(SIMotion.stepBar('dance', {
+    music: { text: 'The teacher makes and cuts the music in SI Music Editor on a computer, then sends it to the Workbook.' },
+    dance: { text: "You're here: step 2 of 4. Open a .dance file and rehearse the counts, notes and formations.", label: 'Open a .dance file', run: () => document.getElementById('openFile').click() },
+    practise: { text: 'SI Class Player is made for practising: it opens the same .dance, with speed that keeps the key and your place on the stage.' },
+    show: { text: 'On the night, the show computer plays every number in Recital Show Player from its show copy.' }
+  }));
+});</script>
 <script src="icons.js"></script>
 <script src="controls.js"></script>
 <script src="songcore.js"></script>
@@ -1084,12 +1097,17 @@ function drawTimeline(t){
   if (pk && pk.length){ const N = pk.length, mid = wH/2, step = 3*dpr; for (let x=0;x<W;x+=step){ const a = Math.floor(x/W*N), z = Math.max(a+1, Math.floor((x+step)/W*N)); let m = 0; for (let i=a;i<z&&i<N;i++) if (pk[i]>m) m = pk[i]; const h = Math.max(dpr, m*mid*.8); tg.fillStyle = x < px ? colors.ink : colors.muted; tg.globalAlpha = x < px ? .7 : .35; tg.fillRect(x, mid-h, Math.max(1, step-dpr), h*2); } tg.globalAlpha = 1; }
   tg.fillStyle = colors.accent; cur.formations.forEach(f => { const x = X(timeOfBeat(f.at)), y = 8*dpr; tg.beginPath(); tg.moveTo(x, y-4*dpr); tg.lineTo(x+4*dpr, y); tg.lineTo(x, y+4*dpr); tg.lineTo(x-4*dpr, y); tg.closePath(); tg.fill(); });
   tg.fillRect(Math.round(px - dpr), 0, 2*dpr, H);
+  // the Music Editor's playhead: stars while it plays, a magnifying glass above your finger while you hold it (si-motion.js)
+  if (playFx){ const pos = posAt(t), si = pos.lead ? -1 : sectionFor(pos.phrase);
+    playFx.sparkles(tg, {x:px, top:0, h:wH, W, d:dpr, playing:!aud.paused, color: si >= 0 ? colors.tapes[si%6] : colors.accent, beat: pos.lead ? null : pos.beat, one: pos.count === 1, maxSparks:120});
+    playFx.loupe(tl, {x:px/dpr, top:0, h:wH/dpr, show:scrubbing, lift:10, label:fmt(t, true)}); }
 }
+const playFx = window.SIMotion && SIMotion.playhead ? SIMotion.playhead() : null;
 let scrubbing = false;
 const scrubTo = e => { const r = tl.getBoundingClientRect(); seek((e.clientX - r.left)/r.width * dur()); };
-tl.addEventListener('pointerdown', e => { scrubbing = true; tl.setPointerCapture(e.pointerId); scrubTo(e); });
+tl.addEventListener('pointerdown', e => { scrubbing = true; tl.setPointerCapture(e.pointerId); scrubTo(e); needDraw = true; });
 tl.addEventListener('pointermove', e => { if (scrubbing) scrubTo(e); });
-tl.addEventListener('pointerup', () => { scrubbing = false; });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) tl.addEventListener(ev, () => { if (scrubbing){ scrubbing = false; needDraw = true; } });
 
 /* ---------- save a video with the counts drawn on it ----------
    Plays the run (or the teacher's video) and the music together at the chosen speed, draws every frame onto a
@@ -1784,7 +1802,7 @@ function frame(){
     if (target < 0 || target > len){ if (!takeVid.paused) takeVid.pause(); }
     else { if (Math.abs(takeVid.currentTime - target) > 0.25) takeVid.currentTime = target; const pr = UI.rate/T.rate; if (takeVid.playbackRate !== pr) takeVid.playbackRate = pr; if (!aud.paused && takeVid.paused) takeVid.play().catch(() => {}); if (aud.paused && !takeVid.paused) takeVid.pause(); } }
   drawRunNotes(t);
-  if (t === lastT && !needDraw) return;
+  if (t === lastT && !needDraw && !(playFx && (playFx.busy() || scrubbing))) return;
   const pos = posAt(t), b = beatAt(t);
   if (pos.beat !== lastBeat){
     lastBeat = pos.beat; const cc = $('cdCount'), dots = $('cdBeats').children;

@@ -25,9 +25,24 @@ const AdmZip = require('adm-zip');
   const sawSplash = await app.evaluate(() => !!global.splashOpened);
   ok(sawSplash && wins.length === 1 && wins[0].shown && /index\.html/.test(wins[0].url), `a startup window shows the progress, then closes when the main window opens (${JSON.stringify(wins)})`);
   ok((await win.textContent('#libCount')).includes('1 project'), 'library starts with the demo project');
+  const bar = await win.evaluate(() => { const n = document.querySelector('#stepSlot .si-steps'); return n && [...n.querySelectorAll('button')].map(b => b.textContent + (b.classList.contains('here') ? '*' : '')).join(); });
+  ok(bar === 'Music,Dance*,Practise,Show', `the studio step bar shows the Workbook as step 2, Dance (${bar})`);
+  await win.click('#stepSlot [data-step=practise]'); await win.waitForTimeout(150);
+  ok(/Open a song first/.test(await win.textContent('.si-step-card')), 'with no song open, Practise says to open a song first');
+  await win.keyboard.press('Escape');
   await win.click('.card [data-a="open"]');
   await win.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });
   ok(true, 'demo project opens with its 1:07 track');
+  { // click and hold the timeline: the Music Editor's magnifying glass shows; dragging moves the playhead; letting go hides it
+    const b = await win.locator('#timeline').boundingBox();
+    await win.mouse.move(b.x + b.width * 0.3, b.y + b.height / 2); await win.mouse.down(); await win.waitForTimeout(150);
+    await win.mouse.move(b.x + b.width * 0.5, b.y + b.height / 2, { steps: 4 }); await win.waitForTimeout(150);
+    const held = await win.evaluate(() => { const l = document.querySelector('.si-loupe'); return { shown: !!l && l.style.display === 'block' }; });
+    const tNow = await win.evaluate(() => document.getElementById('tCur') && document.getElementById('tCur').textContent);
+    await win.mouse.move(b.x + 0.5, b.y + b.height / 2, { steps: 3 }); await win.mouse.up(); await win.waitForTimeout(150);
+    const gone = await win.evaluate(() => document.querySelector('.si-loupe').style.display === 'none');
+    ok(held.shown && gone && /^0:3/.test(tNow), `holding the timeline shows the magnifying glass, letting go hides it (at ${tNow})`);
+  }
 
   for (let i = 0; i < 4; i++) await win.click('#nextBtn');
   await win.waitForTimeout(300);
@@ -145,6 +160,9 @@ const AdmZip = require('adm-zip');
   const tl = data.project.formations.find(f => f.name === 'Two lines');
   ok(tl.paths && tl.paths.d0 && tl.face && tl.face.d0 === 90 && tl.timing && data.project.stage && data.project.stage.w === 36, '.dance file holds curved paths, facing, timing and the stage');
   ok(data.studio && data.studio.kind === 'teacher' && /Workbook/.test(await win.textContent('#shareMsg')), 'a teacher copy says so and what to do next');
+  await win.click('#stepSlot [data-step=show]'); await win.waitForTimeout(150);
+  await win.click('.si-step-card .si-step-go'); await win.waitForTimeout(200);
+  ok(await win.evaluate(() => document.getElementById('shareFor').value === 'show' && !document.getElementById('tab-share').hidden && !document.querySelector('.si-step-card')), 'the step bar\'s Show button gets a show copy ready on Share & print');
   // a practice copy for one dancer, for SI Class Player
   await win.selectOption('#shareFor', 'student');
   const firstDancer = await win.$eval('#shareDancer', s => s.options[1] && s.options[1].value);
