@@ -147,7 +147,7 @@
         sign = kind === 'v' ? 1 : -1, y0 = kind === 'v' ? Math.max(1.5, Math.min(mid - 4, st.d - 1.5 - km * vy)) : Math.min(st.d - 1.5, Math.max(mid + 4, 1.5 + km * vy));
       for (let i = 0; i < n; i++) { const k = Math.ceil(i / 2), side = i % 2 ? -1 : 1; pts.push([i === 0 ? 0 : side * k * hx, y0 + sign * k * vy]); } }
     else if (kind === 'diamond') { const rows = []; let left = n, w = 1, grow = true;
-      while (left > 0) { const m = Math.min(w, left); rows.push(m); left -= m; if (grow && left > w * 2 + 1) w++; else { grow = false; w = Math.max(1, w - 1); } }
+      while (left > 0) { const m = Math.min(w, left); rows.push(m); left -= m; if (grow && left >= w * 2 + 1) w++; else { grow = false; w = Math.max(1, w - 1); } }
       const h = rows.length; rows.forEach((m, r) => pts.push(...row(m, mid + (r - (h - 1) / 2) * 3, 3.6))); }
     else if (kind === 'circle') { const r = Math.min(Math.max(3, n * 3.2 / (2 * Math.PI)), Math.min(W, st.d / 2 - 1.5));
       for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; pts.push([r * Math.sin(a), mid + r * Math.cos(a)]); } }

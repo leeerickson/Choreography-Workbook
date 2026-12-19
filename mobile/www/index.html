@@ -77,7 +77,14 @@ select{min-height:40px; padding:6px 10px; border:1px solid var(--line); border-r
 .stage.split #takeVid{inset:0 0 0 50%; width:50%; object-fit:cover}
 .mk-layer{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3}
 .vid-notes{margin-top:10px}
-#movesBtn{margin-top:8px}
+.note-tools{gap:8px; flex-wrap:wrap}
+#movesBtn,#autoBtn{margin-top:8px}
+.auto-sec{margin:10px 0 2px; font-size:13px}
+.auto-sec .muted{display:block; font-size:12px; font-weight:400}
+.auto-row{display:grid; gap:1px; padding:5px 0 5px 10px; margin:4px 0; border-left:3px solid var(--tape, var(--accent))}
+.auto-row .auto-txt{font-size:14px; line-height:1.35}
+.auto-row .auto-why,.auto-row .auto-where{font-size:11.5px; color:var(--muted)}
+.auto-row.kept .auto-txt{color:var(--muted)}
 .drawfab{position:absolute; right:12px; bottom:12px; z-index:3; box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .mk-editor{position:absolute; inset:0; z-index:6}
 .mk-canvas{position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair}
@@ -314,7 +321,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
     <span class="label" id="noteLabel">Note</span>
     <div class="note-now" id="noteNow"></div>
     <textarea class="note-now note-edit" id="noteEdit" hidden aria-label="Note for this 8-count" placeholder="Steps, counts, arms, facings…"></textarea>
-    <button class="btn small" id="movesBtn" data-icon="footprints" type="button" hidden>Dance moves</button>
+    <div class="row note-tools"><button class="btn small" id="movesBtn" data-icon="footprints" type="button" hidden>Dance moves</button><button class="btn small" id="autoBtn" data-icon="sparkles" type="button" hidden>Choreograph for me</button></div>
     <div class="note-next" id="noteNext"></div>
   </div>
 
@@ -451,6 +458,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 <script src="marks.js"></script>
 <script src="moves.js"></script>
 <script src="motion.js"></script>
+<script src="choreo.js"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1253,7 +1261,7 @@ function afterChange(keepSheet){
 function setEditing(on){
   UI.editing = on; document.body.classList.toggle('editing', on);
   $('editBtn').setAttribute('aria-pressed', String(on)); $('editBtn').textContent = on ? 'Done' : 'Edit';
-  $('editBar').hidden = !on; $('eTools').hidden = !on; $('noteEdit').hidden = !on; $('movesBtn').hidden = !on; $('noteNow').hidden = on; if (!on) SMoves.close();
+  $('editBar').hidden = !on; $('eTools').hidden = !on; $('noteEdit').hidden = !on; $('movesBtn').hidden = !on; $('autoBtn').hidden = !on; $('noteNow').hidden = on; if (!on) SMoves.close();
   if (on){ stopCompare(); if (UI.rec) stopRec(); UI.view = UI.view === '3d' ? 'aud' : UI.view; document.querySelectorAll('.view-toggle button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === UI.view))); renderStatic(); }
   else { UI.sel = null; UI.selProp = null; setZoom(1); flushSave(); $('eSheet').hidden = true; }
   $('formCard').hidden = !cur.formations.length && !on;
@@ -1275,6 +1283,7 @@ function syncNoteEdit(pos){
 let noteSnapped = false;
 SMoves.track($('noteEdit')); $('movesBtn').addEventListener('pointerdown', e => e.preventDefault());
 $('movesBtn').addEventListener('click', () => SMoves.open($('noteEdit'), {title:'Dance moves'}));
+$('autoBtn').addEventListener('click', () => { SMoves.close(); autoState = null; openSheet('auto'); });
 $('noteEdit').addEventListener('focus', () => { noteSnapped = false; if (noteP) $('noteLabel').textContent = `Writing the note for ${phraseLabel(noteP)}`; });
 $('noteEdit').addEventListener('input', e => { if (!noteP) return; if (!noteSnapped){ snap(); noteSnapped = true; } const v = e.target.value; if (v.trim()) cur.notes[noteP] = v; else delete cur.notes[noteP]; saveCur(); });
 $('noteEdit').addEventListener('blur', () => { lastPhrase = null; needDraw = true; });
@@ -1430,6 +1439,15 @@ const tapState = {taps:[]};
 async function decodeBlob(blob){ const ab = await blob.arrayBuffer(), oc = new OfflineAudioContext(1, 2, 22050); return new Promise((res, rej) => { const pr = oc.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); }); }
 async function songBuffer(){ if (cur.audio && cur.audio.demo) return buildDemo(); const m = await getMedia(cur.id + ':audio'); if (!m) throw new Error('no music'); return decodeBlob(m); }
 
+let autoState = null;
+// how loud each 8-count is, as a rank from 0 (quietest) to 1 (loudest), from the waveform
+function phraseEnergy(){
+  const pk = cur.peaks, total = totalPhrases(), d = dur(); if (!pk || !pk.length || !(d > 0)) return null;
+  const N = pk.length, raw = [];
+  for (let p = 1; p <= total; p++){ const a = Math.max(0, Math.min(N-1, Math.floor(phraseTime(p)/d*N))), z = Math.min(N, Math.max(a+1, Math.floor(phraseTime(p+1)/d*N))); let s = 0; for (let i = a; i < z; i++) s += pk[i]; raw.push(s/(z-a)); }
+  const sorted = raw.slice().sort((a, b) => a - b), n = sorted.length;
+  return [null].concat(raw.map(v => n > 1 ? sorted.indexOf(v)/(n-1) : 0.5));
+}
 const SHEETS = {
   song: {
     title: () => 'Song, tempo and sections',
@@ -1636,6 +1654,63 @@ const SHEETS = {
         try { const url = URL.createObjectURL(f), im = new Image(); im.src = url; await im.decode(); URL.revokeObjectURL(url);
           const sc = Math.min(1, 1400/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth*sc); c.height = Math.round(im.naturalHeight*sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
           apply({floor:'photo', bg:c.toDataURL('image/jpeg', 0.82)}); toast('Picture set as the floor. The top of the picture is upstage.'); } catch(err){ toast("That picture couldn't be opened."); } });
+    }
+  },
+  // Choreograph for me (choreo.js): the app writes steps that fit the song, for the whole song, a section or this 8-count
+  auto: {
+    title: () => 'Choreograph for me',
+    html: () => {
+      const total = totalPhrases(), here = Math.max(1, Math.min(total, posAt(aud.currentTime||0).phrase || 1)), si = Math.max(0, sectionFor(here));
+      const anyNotes = Object.values(cur.notes).some(v => v && String(v).trim());
+      if (!autoState){ let lvl = 1; try { lvl = +localStorage.getItem('autoLevel') || 1; } catch(_){}
+        autoState = {scope: anyNotes ? 's' + si : 'all', style: SChoreo.styleOf(cur.style || 'Other'), level: Math.max(1, Math.min(3, lvl)), keep: true, forms: cur.dancers.length >= 2, seed: (Date.now() ^ (Math.random()*1e9)) >>> 0, here}; }
+      const A = autoState, styles = SChoreo.STYLES.concat(['Other']);
+      const range = A.scope === 'all' ? [1, total] : A.scope === 'here' ? [A.here, A.here] : (i => [cur.sections[i].start, Math.min(total, sectionEnd(i))])(+A.scope.slice(1) || 0);
+      const hasForms = (a, b) => cur.formations.some(f => { const p = Math.floor(f.at/cur.phrase)+1; return p >= a && p <= b; });
+      const P = A.plan = SChoreo.plan({sections:cur.sections, total, per:cur.phrase, bpm:cur.bpm, style:A.style, notes:cur.notes, energy:phraseEnergy(), dancers:cur.dancers.length, hasForms},
+        {from:range[0], to:range[1], level:A.level, keep:A.keep, forms:A.forms && cur.dancers.length >= 2, seed:A.seed});
+      const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+      const tape = name => `var(${TAPES[Math.max(0, cur.sections.findIndex(s => s.name === name)) % 6]})`;
+      let list = '';
+      P.sections.forEach(s => { const rows = P.rows.filter(r => r.p >= s.start && r.p <= s.end); if (!rows.length) return;
+        list += `<div class="auto-sec"><b data-noi18n>${esc(s.name)}</b><span class="muted">${esc(s.why)}</span></div>`;
+        rows.forEach(r => { list += `<div class="auto-row${r.kept ? ' kept' : ''}" style="--tape:${tape(r.section)}"><span class="auto-where">${esc(phraseLabel(r.p))}</span><span class="auto-txt" data-noi18n>${esc(r.text)}</span><span class="auto-why">${r.kept ? 'Your note, kept' : esc(r.why)}</span></div>`; }); });
+      const fresh = P.rows.filter(r => !r.kept).length;
+      return `<p class="muted" style="margin:0 0 12px">The app writes steps that fit this song: the same steps every chorus, phrases mirrored and then varied, bigger moves where the music is louder, and a held final pose. Every move shows in the 3D view.</p>
+        <div class="sfield"><span class="label">Fill</span>${sel('aScope', [['all', 'The whole song']].concat(cur.sections.filter(s => s.start <= total).map((s, i) => ['s' + i, `${s.name} (${word()}s ${s.start}–${Math.min(total, sectionEnd(i))})`]), [['here', `This ${word()} (${phraseLabel(A.here)})`]]), A.scope)}</div>
+        <div class="srow"><div class="sfield" style="flex:1"><span class="label">Style</span>${sel('aStyle', styles.map(k => [k, k]), styles.includes(A.style) ? A.style : 'Other')}</div>
+          <div class="sfield" style="flex:1"><span class="label">Level</span>${sel('aLevel', [[1, 'Beginner'], [2, 'Intermediate'], [3, 'Advanced']], A.level)}</div></div>
+        <label class="row" style="gap:8px; margin-bottom:6px"><input type="checkbox" id="aKeep" ${A.keep ? 'checked' : ''}> Keep notes I've written</label>
+        <label class="row" style="gap:8px; margin-bottom:12px"><input type="checkbox" id="aForms" ${A.forms && cur.dancers.length >= 2 ? 'checked' : ''} ${cur.dancers.length >= 2 ? '' : 'disabled'}> Plan formations too${cur.dancers.length >= 2 ? '' : ' <span class="muted">(add dancers first)</span>'}</label>
+        <div class="srow" style="margin-bottom:8px"><button class="btn primary" id="aUse" data-icon="check" type="button" style="flex:1" ${fresh || P.formations.length ? '' : 'disabled'}>Use these</button><button class="btn" id="aAgain" data-icon="shuffle" type="button">Try another</button></div>
+        ${fresh || P.formations.length ? '' : `<p class="muted">Every ${word()} there already has a note. Untick "Keep notes I've written" to replace them.</p>`}
+        ${P.formations.length ? `<p class="muted" style="margin:4px 0">Formations: ${P.formations.map(f => `<span data-noi18n>${esc(f.name)}</span> on ${esc(shortBeat(f.at))}`).join(' · ')}</p>` : ''}
+        <div class="auto-list">${list}</div>`;
+    },
+    bind: r => {
+      const A = autoState, redo = () => renderSheet();
+      on(r, '#aScope', 'change', e => { A.scope = e.target.value; redo(); });
+      on(r, '#aStyle', 'change', e => { A.style = e.target.value; redo(); });
+      on(r, '#aLevel', 'change', e => { A.level = +e.target.value; try { localStorage.setItem('autoLevel', String(A.level)); } catch(_){} redo(); });
+      on(r, '#aKeep', 'change', e => { A.keep = e.target.checked; redo(); });
+      on(r, '#aForms', 'change', e => { A.forms = e.target.checked; redo(); });
+      on(r, '#aAgain', 'click', () => { A.seed = (A.seed * 1103515245 + 12345 + Date.now()) >>> 0; redo(); });
+      on(r, '#aUse', 'click', () => {
+        const P = A.plan; let n = 0, m = 0;
+        change(() => {
+          if (A.style !== SChoreo.styleOf(cur.style || '') && A.style !== 'Other') cur.style = A.style;
+          Object.entries(P.notes).forEach(([p, t]) => { cur.notes[p] = t; n++; });
+          const ids = cur.dancers.map(d => d.id);
+          P.formations.slice().sort((a, b) => a.at - b.at).forEach(g => {
+            cur.formations.sort((a, b) => a.at - b.at); const before = cur.formations.filter(f => f.at < g.at).pop();
+            const f = {id:uid('f'), name:g.name, at:g.at, travel:before ? Math.min(g.travel, g.at - before.at) : 0, pos:SC.assignSpots(before ? before.pos : null, SC.templatePoints(g.kind, ids.length, stg()), ids)};
+            cur.formations.push(f); cur.formations.sort((a, b) => a.at - b.at); m++;
+            if (g.stagger && before){ const t = SC.staggerTimings(cur, cur.formations.indexOf(f), g.stagger.order, g.stagger.len); if (t){ f.stagger = {order:g.stagger.order, len:g.stagger.len}; f.timing = t; } }
+          });
+        });
+        $('eSheet').hidden = true; sheetName = null; autoState = null; $('formCard').hidden = !cur.formations.length && !UI.editing; refreshEditUI();
+        toast(m ? `Wrote ${n} ${word()}s and ${m} formations. Undo takes them back.` : `Wrote ${n} ${word()}s. Undo takes them back.`);
+      });
     }
   },
   send: {
