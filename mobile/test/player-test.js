@@ -48,6 +48,15 @@ const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript',
   await page.click('.song [data-a="open"]');
   await page.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });
   ok(true, 'the demo track plays for a file made from the demo');
+  { // hold the timeline: the magnifying glass shows above the finger, and goes when you let go
+    await page.waitForFunction(() => document.getElementById('timeline').getBoundingClientRect().width > 0, null, { timeout: 5000 }).catch(() => {});
+    const b = await page.locator('#timeline').boundingBox();
+    await page.mouse.move(b.x + b.width * 0.4, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(150);
+    const l = await page.evaluate(() => { const e = document.querySelector('.si-loupe'); return e && e.style.display === 'block' && e.getBoundingClientRect().bottom; });
+    await page.mouse.move(b.x + 0.5, b.y + b.height / 2, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(150);
+    const gone = await page.evaluate(() => document.querySelector('.si-loupe').style.display === 'none');
+    ok(l && l <= b.y && gone, `holding the timeline shows the magnifying glass above it (bottom ${Math.round(l)} vs ${Math.round(b.y)}), letting go hides it`);
+  }
   for (let i = 0; i < 4; i++) await page.click('#nextBtn');
   await page.waitForTimeout(300);
   ok((await page.textContent('#noteNow')).includes('pirouette'), 'note for Verse 2 shows');

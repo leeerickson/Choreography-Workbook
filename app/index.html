@@ -2356,7 +2356,19 @@ function drawTimeline(t){
     tg.fillStyle = colors.accent; tg.beginPath(); tg.moveTo(xa, mY-5*dpr); tg.lineTo(xa+4.5*dpr, mY); tg.lineTo(xa, mY+5*dpr); tg.lineTo(xa-4.5*dpr, mY); tg.closePath(); tg.fill(); });
   tg.fillStyle = colors.warn; warnings.forEach(w => { tg.beginPath(); tg.arc(X(timeOfBeat(w.beat)), wH-5*dpr, 2.6*dpr, 0, Math.PI*2); tg.fill(); });
   tg.fillStyle = colors.accent; tg.fillRect(Math.round(px-dpr), 0, 2*dpr, H);
+  // the Music Editor's playhead: stars while it plays, in the section's colour, a burst on each count and a big one on 1;
+  // a magnifying glass while you hold it (si-motion.js)
+  if (playFx){ const pos = posAt(t), si = pos.lead ? -1 : sectionFor(pos.phrase);
+    playFx.sparkles(tg, {x:px, top:0, h:wH, W, d:dpr, playing:!aud.paused, color: si >= 0 ? colors.tapes[si%6] : colors.accent, beat: pos.lead ? null : pos.beat, one: pos.count === 1});
+    playFx.loupe(tl, {x:px/dpr, top:0, h:wH/dpr, show:tlHeld, label:fmt(t, true)}); }
 }
+const playFx = window.SIMotion && SIMotion.playhead ? SIMotion.playhead() : null;
+let tlHeld = false;
+// click and hold the timeline: the glass shows, and dragging moves the playhead
+tl.addEventListener('pointerdown', e => { if (!cur || (e.pointerType === 'mouse' && e.button !== 0)) return; tlHeld = true; try { tl.setPointerCapture(e.pointerId); } catch(_){}
+  const r = tl.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - r.left)/r.width))*dur()); needDraw = true; });
+tl.addEventListener('pointermove', e => { if (!tlHeld) return; const r = tl.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - r.left)/r.width))*dur()); needDraw = true; });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) tl.addEventListener(ev, () => { if (tlHeld){ tlHeld = false; needDraw = true; } });
 tl.addEventListener('click', e => { const r = tl.getBoundingClientRect(), x = e.clientX - r.left;
   for (const f of cur.formations){ if (Math.abs(timeOfBeat(f.at)/dur()*r.width - x) < 8){ seekBeat(f.at); return; } }
   seek(x/r.width*dur()); });
@@ -2754,7 +2766,7 @@ function frame(){
     if (target < 0 || target > len){ if (!takeVid.paused) takeVid.pause(); }
     else { if (Math.abs(takeVid.currentTime - target) > 0.25) takeVid.currentTime = target; const pr = UI.rate/T.rate; if (takeVid.playbackRate !== pr) takeVid.playbackRate = pr; if (!aud.paused && takeVid.paused) takeVid.play().catch(() => {}); if (aud.paused && !takeVid.paused) takeVid.pause(); } }
   drawRunNotes(t);
-  if (t === lastT && !needDraw) return;
+  if (t === lastT && !needDraw && !(playFx && (playFx.busy() || tlHeld))) return;
   const pos = posAt(t), b = beatAt(t);
   if (pos.beat !== lastBeat){
     if (UI.clicks && !UI.voice && !aud.paused && !pos.lead && lastBeat !== null && pos.beat === lastBeat + 1) beep(getAC() ? ac.currentTime : 0, pos.count === 1);
