@@ -33,6 +33,11 @@ const AdmZip = require('adm-zip');
   await win.click('.card [data-a="open"]');
   await win.waitForFunction(() => document.getElementById('tDur').textContent === '1:07', null, { timeout: 20000 });
   ok(true, 'demo project opens with its 1:07 track');
+  { // the time ruler along the bottom of the timeline, like the Music Editor's: a dark strip with light time marks
+    const r = await win.evaluate(() => { const c = document.getElementById('timeline'), g = c.getContext('2d'), d = devicePixelRatio || 1, y = c.height - Math.round(9 * d);
+      const px = g.getImageData(0, y, c.width, 1).data; let light = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 180 && px[i + 1] > 180) light++; return { light, h: c.getBoundingClientRect().height }; });
+    ok(r.h >= 86 && r.light > 20, `a time ruler runs along the bottom of the timeline (${r.light} light pixels in its row)`);
+  }
   { // click and hold the timeline: the Music Editor's magnifying glass shows; dragging moves the playhead; letting go hides it
     const b = await win.locator('#timeline').boundingBox();
     await win.mouse.move(b.x + b.width * 0.3, b.y + b.height / 2); await win.mouse.down(); await win.waitForTimeout(150);
