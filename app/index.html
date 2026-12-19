@@ -102,7 +102,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 .tab[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--accent)}
 .banner{display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; background:var(--warn-bg); color:var(--ink); margin-bottom:12px; font-size:13.5px}
 
-.timeline{display:block; width:100%; height:70px; border-radius:10px; border:1px solid var(--line); background:var(--surface); cursor:pointer; touch-action:manipulation}
+.timeline{display:block; width:100%; height:88px; border-radius:10px; border:1px solid var(--line); background:var(--surface); cursor:pointer; touch-action:manipulation}
 .transport{display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:10px 0 14px}
 .play{width:48px; height:48px; border-radius:50%; border:none; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; cursor:pointer}
 .play svg,.icon-btn svg{width:20px; height:20px; fill:currentColor}
@@ -2339,7 +2339,7 @@ function sizeCanvas(){ const r = tl.getBoundingClientRect(), d = window.devicePi
 window.addEventListener('resize', sizeCanvas);
 function drawTimeline(t){
   if (performance.now() - colorsAt > 600) readColors();
-  const W = tl.width, H = tl.height, dpr = window.devicePixelRatio||1, D = dur(), X = s => s/D*W, band = 5*dpr, wH = H - band;
+  const W = tl.width, H = tl.height, dpr = window.devicePixelRatio||1, D = dur(), X = s => s/D*W, band = 5*dpr, tcH = window.SIMotion && SIMotion.timeRuler ? 18*dpr : 0, wH = H - band - tcH;   // tcH: the time ruler along the bottom, like the Music Editor's
   tg.clearRect(0,0,W,H); tg.fillStyle = colors.surface; tg.fillRect(0,0,W,H);
   cur.sections.forEach((s,i) => { const a = X(phraseTime(s.start)), b = i < cur.sections.length-1 ? X(phraseTime(cur.sections[i+1].start)) : W; if (a >= W) return; tg.fillStyle = colors.tapes[i%6]; tg.globalAlpha = .1; tg.fillRect(a,0,b-a,wH); tg.globalAlpha = 1; tg.fillRect(a,wH,b-a,band); });
   if (UI.loop){ const [a,b] = loopTimes(); tg.fillStyle = colors.accent; tg.globalAlpha = .18; tg.fillRect(X(a),0,X(b)-X(a),wH); tg.globalAlpha = 1; }
@@ -2355,6 +2355,7 @@ function drawTimeline(t){
   cur.formations.forEach((f,i) => { const xa = X(timeOfBeat(f.at)); if (i > 0){ const xs = X(timeOfBeat(travelStart(i))); tg.fillStyle = colors.accent; tg.globalAlpha = .4; tg.fillRect(xs, mY-2*dpr, xa-xs, 4*dpr); tg.globalAlpha = 1; }
     tg.fillStyle = colors.accent; tg.beginPath(); tg.moveTo(xa, mY-5*dpr); tg.lineTo(xa+4.5*dpr, mY); tg.lineTo(xa, mY+5*dpr); tg.lineTo(xa-4.5*dpr, mY); tg.closePath(); tg.fill(); });
   tg.fillStyle = colors.warn; warnings.forEach(w => { tg.beginPath(); tg.arc(X(timeOfBeat(w.beat)), wH-5*dpr, 2.6*dpr, 0, Math.PI*2); tg.fill(); });
+  if (tcH) SIMotion.timeRuler(tg, {t0:0, span:D, W, y:H - tcH, h:tcH, d:dpr});
   tg.fillStyle = colors.accent; tg.fillRect(Math.round(px-dpr), 0, 2*dpr, H);
   // the Music Editor's playhead: stars while it plays, in the section's colour, a burst on each count and a big one on 1;
   // a magnifying glass while you hold it (si-motion.js)
