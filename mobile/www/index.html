@@ -695,10 +695,11 @@ const cv3 = $('stage3d'); let yaw = 0, pitch = 24;
 if (window.SMotion) SMotion.toggle(cv3, () => { needDraw = true; });   // "Moves in 3D" on/off
 /* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
 function motionFigure(t){
-  if (!window.SMotion || !SMotion.on || !cur || !(beatLen() > 0)) return null;
-  const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
-  const pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); if (!pose) return null;
-  const fig = SMotion.figure(pose); return () => fig;
+  if (!window.SMotion) return null;
+  let pose = null;
+  if (SMotion.on && cur && beatLen() > 0) { const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
+    pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); }
+  const fig = SMotion.figure(pose || SMotion.BASE); return () => fig;   // standing still when no move is on
 }
 const geo = () => SC.geom(stg(), UI.view === '3d' ? 'aud' : UI.view);
 function renderStatic(){

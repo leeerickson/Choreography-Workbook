@@ -7,27 +7,34 @@
    SMotion.at(notes, phrase, within, per)   the pose at that moment (within = counts into the 8-count, may be
                                         fractional), BASE when the number uses moves but none is on, or null when
                                         no note in the number names a move (the 3D view then draws its usual figure)
-   SMotion.figure(pose)                 a drawing function for stagecore's render3D (o.figure)
+   SMotion.figure(pose, look)           a drawing function for stagecore's render3D (o.figure); look is one of SMotion.STYLES
+                                        (default "costume": skin, hair in a bun, leotard in the dancer's colour, tights, ballet shoes)
    SMotion.NAMES                        every move name it can act out (English) */
 (function (root) {
   'use strict';
   const D2R = Math.PI / 180;
-  const BASE = { dx: 0, dy: 0, spin: 0, face: 0, fw: 0, lean: 0, tilt: 0, lh: [0, 4, 0], rh: [0, 4, 0], la: [0, 12, 12], ra: [0, 12, 12] };
-  // arm and leg shapes: arms [forward, out to the side, elbow], legs [forward, out to the side, knee]
+  // legs [forward, out to the side, knee, turnout], feet lf/rf (0 flat, 58 on relevé, 70 pointed), arms [forward, out to the side, elbow].
+  // The body always stands on its lowest point (a foot, a knee or the hips), so pliés, lunges, kneels and sits sit on the
+  // floor by themselves; dy only lifts the dancer off the floor when it is more than 0.3 ft (jumps).
+  const BASE = { dx: 0, dy: 0, spin: 0, face: 0, fw: 0, lean: 0, tilt: 0, lh: [0, 4, 0, 0], rh: [0, 4, 0, 0], lf: 0, rf: 0, la: [0, 12, 12], ra: [0, 12, 12] };
+  const TO = 45, PT = 70, RL = 58;   // ballet turnout, a pointed foot, a foot on relevé (demi-pointe)
   const AR = { low: [0, 12, 12], first: [65, 22, 75], second: [0, 88, 12], fifth: [8, 165, -22], V: [10, 150, 12], jazz: [0, 95, 0], punch: [90, 0, 0],
     clap: [80, 10, 70], reach: [150, 10, 0], hips: [-15, 45, 115], front: [85, 8, 8], up: [10, 172, 0] };
   const both = a => ({ la: a, ra: a });
-  const PASSE = { dy: 0.18, rh: [75, 48, 145], lh: [0, 2, 0], ...both(AR.first) };
-  const PLIE = { dy: -0.32, lh: [8, 6, 32], rh: [8, 6, 32] };
-  const KNEEL = { dy: -1.5, lh: [0, 6, 90], rh: [0, 6, 90], lean: 4, ...both(AR.low) };
+  // passé (retiré) on relevé: working foot pointed at the supporting knee, knee out to the side, arms in first
+  const PASSE = { rh: [30, 60, 135, 90], rf: PT, lh: [0, 2, 0, TO], lf: RL, ...both(AR.first) };
+  const PLIE = { lh: [20, 5, 40, 0], rh: [20, 5, 40, 0] };
+  const PLIE_T = { lh: [22, 20, 60, TO], rh: [22, 20, 60, TO] };   // demi-plié, turned out (knees over the toes)
+  const KNEEL = { dy: -1.5, lh: [0, 6, 90], rh: [0, 6, 90], lf: 90, rf: 90, lean: 4, ...both(AR.low) };
   const SIT = { dy: -2.45, lh: [88, 8, 10], rh: [88, 8, 10], lean: -14, la: [-30, 25, 0], ra: [-30, 25, 0] };
 
   // move shapes
   const hold = (p, len) => ({ len: len || 1, keys: [[0, {}], [Math.min(0.4, (len || 1) * 0.35), p], [len || 1, p]] });
   const pulse = (p, len) => ({ len: len || 1, keys: [[0, {}], [(len || 1) * 0.5, p], [len || 1, {}]] });
-  const jump = (air, len) => ({ len: len || 1, keys: [[0, {}], [0.3, { dy: -0.38, lh: [10, 4, 38], rh: [10, 4, 38], ...both([10, 15, 15]) }], [0.6, { dy: 1.25, lh: [0, 3, 0], rh: [0, 3, 0], ...both(AR.V), ...air }],
-    [0.88, { dy: -0.28, lh: [8, 4, 30], rh: [8, 4, 30], ...both([10, 60, 15]) }], [1, {}]].map(([t, p]) => [t * (len || 1), p]) });
-  const turn = (p, turns, len) => { len = len || 2; turns = turns || 1; return { len, keys: [[0, {}], [len * 0.28, { ...PLIE, la: AR.first, ra: [10, 85, 12] }], [len * 0.5, { ...p, spin: 0 }], [len * 0.93, { ...p, spin: -360 * turns }], [len, { spin: -360 * turns }]] }; };
+  const jump = (air, len) => ({ len: len || 1, keys: [[0, {}], [0.3, { lh: [22, 4, 44, 0], rh: [22, 4, 44, 0], ...both([10, 15, 15]) }], [0.6, { dy: 1.25, lh: [0, 3, 0, 0], rh: [0, 3, 0, 0], lf: PT, rf: PT, ...both(AR.V), ...air }],
+    [0.88, { lh: [18, 4, 36, 0], rh: [18, 4, 36, 0], ...both([10, 60, 15]) }], [1, {}]].map(([t, p]) => [t * (len || 1), p]) });
+  const PREP4 = { lh: [22, 20, 56, TO], rh: [-20, 15, 30, TO], la: AR.first, ra: [10, 85, 12] };   // fourth position in plié, ready to turn
+  const turn = (p, turns, len) => { len = len || 2; turns = turns || 1; return { len, keys: [[0, {}], [len * 0.28, PREP4], [len * 0.5, { ...p, spin: 0 }], [len * 0.93, { ...p, spin: -360 * turns }], [len, { spin: -360 * turns }]] }; };
   const walk = (len, o) => { o = o || {}; const lift = o.run ? 60 : 25, k = o.run ? 70 : 20, dy = o.dy || 0, arm = o.arms; const ks = [[0, { dy }]];
     for (let i = 0; i < (len || 1); i++) ks.push([i + 0.25, { dy: dy + (o.run ? 0.12 : 0.03), rh: [lift, 4, k], lh: [-12, 4, 6], la: arm || [30, 14, 30], ra: arm || [-20, 14, 20] }], [i + 0.5, { dy: dy - 0.06, lh: [4, 4, 14], rh: [4, 4, 14] }],
       [i + 0.75, { dy: dy + (o.run ? 0.12 : 0.03), lh: [lift, 4, k], rh: [-12, 4, 6], ra: arm || [30, 14, 30], la: arm || [-20, 14, 20] }], [i + 1, { dy }]);
@@ -37,9 +44,12 @@
   const ballChange = { len: 1, keys: [[0, {}], [0.3, { rh: [-18, 6, 35], dy: -0.04, lean: 4 }], [0.6, { dy: -0.12, lh: [4, 4, 18], rh: [4, 4, 18] }], [1, {}]] };
   const bodyRoll = t => ({ len: 2, keys: [[0, {}], [0.5, { lean: 16, tilt: t, dy: -0.2, lh: [6, 6, 25], rh: [6, 6, 25], ...both([30, 30, 60]) }], [1, { lean: -12, tilt: -t, dy: -0.05, lh: [0, 6, 10], rh: [0, 6, 10], ...both([10, 40, 30]) }],
     [1.5, { lean: 6, dy: -0.12, lh: [0, 6, 15], rh: [0, 6, 15] }], [2, {}]] });
-  const kick = (h, o) => ({ len: 1, keys: [[0, {}], [0.25, { rh: [20, 4, 30], ...both(AR.side || AR.second) }], [0.5, { rh: [h, 4, 0], lean: -6, ...both(AR.second), ...(o || {}) }], [1, {}]] });
+  const kick = (h, o) => ({ len: 1, keys: [[0, {}], [0.25, { rh: [20, 4, 30, 0], rf: 30, ...both(AR.second) }], [0.5, { rh: [h, 4, 0, 0], rf: PT, lean: -6, ...both(AR.second), ...(o || {}) }], [1, {}]] });
   const fanKick = { len: 1, keys: [[0, {}], [0.22, { rh: [45, -38, 0], ...both(AR.second) }], [0.55, { rh: [115, 15, 0], lean: -8, dy: 0.05, ...both(AR.second) }], [0.8, { rh: [55, 62, 0], ...both(AR.second) }], [1, {}]] };
   const keys = (len, list) => ({ len, keys: list });
+  // the same move with the knees bent (a jazz walk is a walk in plié)
+  const bend = (mv, b) => ({ len: mv.len, keys: mv.keys.map(([t, p]) => [t, { ...p, lh: legOf(p.lh, b), rh: legOf(p.rh, b) }]) });
+  const legOf = (l, b) => { const a = (l || BASE.lh).concat([0, 0, 0, 0]).slice(0, 4); return [a[0] + b / 2, a[1], a[2] + b, a[3]]; };
   // turn to face a stage direction (absolute: 0 front, 180 back, 90 stage left, -90 stage right), stepping round
   const face = (deg, len) => { len = len || 1; return { len, keys: [[0, { face: deg }], [len * 0.25, { face: deg, fw: 0.45, dy: 0.04, rh: [22, 6, 30], ...both([15, 25, 25]) }],
     [len * 0.6, { face: deg, fw: 1, dy: -0.06, lh: [4, 5, 12], rh: [4, 5, 12] }], [len, { face: deg, fw: 1 }]] }; };
@@ -53,38 +63,38 @@
     'Walk': walk(1), 'Run': walk(1, { run: true }), 'Step touch': stepTouch(0.55), 'Ball change': ballChange,
     'Kick ball change': keys(1, [[0, {}], [0.3, { rh: [70, 4, 0], ...both(AR.second) }], [0.55, { rh: [-18, 6, 35], dy: -0.04 }], [0.8, { dy: -0.12, lh: [4, 4, 18], rh: [4, 4, 18] }], [1, {}]]),
     'Box step': walk(2), 'Grapevine': stepTouch(0.9), 'Chassé': keys(1, [[0, {}], [0.4, { dx: 0.6, dy: 0.35, lh: [0, 14, 10], rh: [0, 14, 10], ...both(AR.second) }], [0.8, { dx: 0.2, ...PLIE }], [1, {}]]),
-    'Pivot turn': turn({ dy: 0, rh: [10, 6, 10], lh: [0, 4, 0], ...both([20, 40, 30]) }, 1, 2), 'Jazz square': walk(2, { dy: -0.12 }), 'Body roll': bodyRoll(0), 'Hip roll': bodyRoll(10),
+    'Pivot turn': keys(2, [[0, {}], [0.4, { rh: [25, 4, 8, 0], lf: 35, ...both([15, 25, 25]) }], [0.9, { spin: -180, lf: 35, rf: 35 }], [1.4, { spin: -180, rh: [25, 4, 8, 0], lf: 35 }], [1.9, { spin: -360, lf: 35, rf: 35 }], [2, { spin: -360 }]]), 'Jazz square': walk(2, { dy: -0.12 }), 'Body roll': bodyRoll(0), 'Hip roll': bodyRoll(10),
     'Clap': pulse({ ...both(AR.clap) }), 'Snap': pulse({ ...both([20, 35, 100]), dy: -0.08 }), 'Hop': jump({ dy: 0.6, lh: [20, 4, 70], rh: [0, 3, 0], ...both(AR.second) }),
-    'Jump': jump({}), 'Slide': stepTouch(1.1, AR.second), 'Lunge': hold({ dy: -0.6, rh: [48, 4, 75], lh: [-28, 4, 0], lean: 6, ...both(AR.second) }), 'Point': hold({ rh: [28, 6, 0], ...both(AR.second) }), 'Kick': kick(95),
-    'Pirouette': turn(PASSE, 1), 'Double pirouette': turn(PASSE, 2), 'Chaîné turns': turn({ dy: 0.18, lh: [0, 2, 0], rh: [0, 2, 0], ...both(AR.first) }, 2), 'Piqué turn': turn(PASSE, 1),
-    'Soutenu': turn({ dy: 0.18, lh: [0, -4, 0], rh: [0, -4, 0], ...both(AR.fifth) }, 1), 'Pencil turn': turn({ dy: 0.18, lh: [0, 0, 0], rh: [0, 0, 0], ...both(AR.up) }, 1),
-    'Attitude turn': turn({ dy: 0.18, rh: [-55, 12, 70], lh: [0, 2, 0], la: AR.fifth, ra: AR.second, lean: 8 }, 1), 'Fouetté': turn({ ...PASSE, rh: [80, 60, 60] }, 1),
-    'Barrel turn': turn({ lean: 28, dy: -0.1, lh: [10, 6, 20], rh: [10, 6, 20], ...both(AR.second) }, 1), 'Inside turn': turn(PASSE, 1), 'Outside turn': turn(PASSE, 1), 'Spin': turn({ dy: 0.1, ...both(AR.first) }, 1),
-    'Sauté': jump({ ...both(AR.low) }), 'Changement': jump({ lh: [0, -4, 0], rh: [0, -4, 0], ...both(AR.low) }), 'Tuck jump': jump({ lh: [85, 8, 130], rh: [85, 8, 130], ...both(AR.front) }),
-    'Straddle jump': jump({ lh: [60, 60, 0], rh: [60, 60, 0], ...both(AR.V) }), 'Toe touch': jump({ lh: [55, 70, 0], rh: [55, 70, 0], ...both(AR.second) }),
-    'Grand jeté': jump({ rh: [85, 4, 0], lh: [-50, 4, 0], la: AR.front, ra: AR.second, lean: 6 }), 'Switch leap': jump({ rh: [85, 4, 0], lh: [-55, 4, 0], ...both(AR.V) }),
-    'Stag leap': jump({ rh: [70, 4, 110], lh: [-45, 4, 0], la: AR.fifth, ra: AR.second }), 'Calypso': jump({ rh: [70, 10, 100], lh: [-50, 4, 0], lean: -18, ...both(AR.V) }),
-    'Sissonne': jump({ dy: 0.8, lh: [-40, 4, 0], rh: [0, 3, 0], la: AR.front, ra: AR.second }), 'Assemblé': jump({ dy: 0.8, ...both(AR.second) }), 'Russian': jump({ lh: [80, 50, 0], rh: [80, 50, 0], ...both(AR.front) }),
-    'Plié': pulse({ dy: -0.4, lh: [10, 22, 40], rh: [10, 22, 40], ...both(AR.second) }, 2), 'Relevé': pulse({ dy: 0.2, ...both(AR.fifth) }, 2), 'Tendu': pulse({ rh: [24, 6, 0], ...both(AR.second) }),
-    'Dégagé': pulse({ rh: [38, 6, 0], ...both(AR.second) }), 'Rond de jambe': keys(2, [[0, {}], [0.5, { rh: [30, 0, 0], ...both(AR.second) }], [1, { rh: [0, 35, 0], ...both(AR.second) }], [1.5, { rh: [-28, 6, 0], ...both(AR.second) }], [2, {}]]),
-    'Passé': hold(PASSE, 2), 'Développé': keys(2, [[0, {}], [0.7, { rh: [75, 30, 145], ...both(AR.first) }], [1.5, { rh: [92, 20, 0], la: AR.fifth, ra: AR.second }], [2, { rh: [92, 20, 0], la: AR.fifth, ra: AR.second }]]),
-    'Arabesque': hold({ rh: [-75, 4, 0], lean: 24, la: AR.front, ra: [20, 80, 0], dy: 0.05 }, 2), 'Attitude': hold({ rh: [-60, 12, 70], lean: 10, la: AR.fifth, ra: AR.second }, 2), 'Glissade': stepTouch(0.7, AR.second),
-    'Pas de bourrée': keys(1, [[0, {}], [0.33, { rh: [-15, 6, 35], dy: 0.1 }], [0.66, { dx: 0.3, lh: [0, 14, 10], dy: 0.1 }], [1, { ...PLIE, dy: -0.15 }]]), 'Balancé': stepTouch(0.5, AR.second),
+    'Jump': jump({}), 'Slide': stepTouch(1.1, AR.second), 'Lunge': hold({ rh: [48, 4, 80, 0], lh: [-30, 4, 0, 0], lf: 40, lean: 6, ...both(AR.second) }), 'Point': hold({ rh: [28, 6, 0], ...both(AR.second) }), 'Kick': kick(95),
+    'Pirouette': turn(PASSE, 1), 'Double pirouette': turn(PASSE, 2), 'Chaîné turns': turn({ lh: [0, 1, 0, 20], rh: [0, 1, 0, 20], lf: RL, rf: RL, ...both(AR.first) }, 2), 'Piqué turn': keys(2, [[0, {}], [0.45, { ...PASSE, dx: 0.5, spin: 0 }], [1.8, { ...PASSE, dx: 0.5, spin: -360 }], [2, { dx: 0.5, spin: -360 }]]),
+    'Soutenu': turn({ lh: [0, -3, 0, TO], rh: [0, -3, 0, TO], lf: RL, rf: RL, ...both(AR.fifth) }, 1), 'Pencil turn': turn({ lh: [0, 0, 0, 0], rh: [0, 0, 0, 0], lf: RL, rf: RL, ...both(AR.up) }, 1),
+    'Attitude turn': turn({ lh: [0, 2, 0, TO], lf: RL, rh: [-65, 10, 85, 50], rf: PT, la: AR.fifth, ra: AR.second, lean: 8 }, 1), 'Fouetté': keys(2, [[0, {}], [0.5, { ...PLIE_T, rh: [10, 55, 0, TO], rf: PT, ...both(AR.second) }], [0.95, { ...PASSE, spin: 0 }], [1.85, { ...PASSE, spin: -360 }], [2, { spin: -360 }]]),
+    'Barrel turn': turn({ lean: 45, lh: [18, 6, 36, 0], rh: [18, 6, 36, 0], ...both(AR.second) }, 1), 'Inside turn': turn(PASSE, 1), 'Outside turn': turn(PASSE, 1), 'Spin': turn({ dy: 0.1, ...both(AR.first) }, 1),
+    'Sauté': jump({ lh: [0, 6, 0, TO], rh: [0, 6, 0, TO], ...both(AR.low) }), 'Changement': jump({ lh: [10, -4, 0, TO], rh: [-10, -4, 0, TO], ...both(AR.low) }), 'Tuck jump': jump({ lh: [105, 8, 140, 0], rh: [105, 8, 140, 0], lean: 8, ...both(AR.front) }),
+    'Straddle jump': jump({ lh: [75, 60, 0, 30], rh: [75, 60, 0, 30], lean: 12, ...both([70, 55, 0]) }), 'Toe touch': jump({ lh: [25, 85, 0, 70], rh: [25, 85, 0, 70], lean: -6, ...both(AR.second) }),
+    'Grand jeté': jump({ rh: [95, 4, 0, 10], lh: [-60, 4, 0, 10], la: [95, 10, 0], ra: [0, 95, 0], lean: 4 }), 'Switch leap': jump({ rh: [95, 4, 0, 10], lh: [-65, 4, 0, 10], ...both(AR.V) }),
+    'Stag leap': jump({ rh: [75, 4, 105, 10], lh: [-60, 4, 0, 10], la: AR.fifth, ra: AR.second }), 'Calypso': jump({ rh: [70, 10, 100, 10], lh: [-55, 4, 0, 10], lean: -20, tilt: 10, ...both(AR.V) }),
+    'Sissonne': jump({ dy: 0.8, rh: [0, 3, 0, TO], lh: [-55, 4, 0, TO], la: AR.front, ra: AR.second }), 'Assemblé': keys(1, [[0, {}], [0.3, { ...PLIE_T, rh: [10, 45, 0, TO], rf: PT, ...both(AR.second) }], [0.6, { dy: 0.8, lh: [0, -3, 0, TO], rh: [0, -3, 0, TO], lf: PT, rf: PT, ...both(AR.second) }], [0.88, PLIE_T], [1, {}]]), 'Russian': jump({ lh: [80, 50, 0, 20], rh: [80, 50, 0, 20], lean: 15, ...both([90, 45, 0]) }),
+    'Plié': pulse({ ...PLIE_T, ...both(AR.second) }, 2), 'Relevé': pulse({ lh: [0, 3, 0, TO], rh: [0, 3, 0, TO], lf: RL, rf: RL, ...both(AR.fifth) }, 2), 'Tendu': pulse({ rh: [31, 0, 0, TO], rf: PT, lh: [0, 3, 0, TO], ...both(AR.second) }),
+    'Dégagé': pulse({ rh: [40, 0, 0, TO], rf: PT, lh: [0, 3, 0, TO], ...both(AR.second) }), 'Rond de jambe': keys(2, [[0, {}], [0.5, { rh: [31, 0, 0, TO], rf: PT, lh: [0, 3, 0, TO], ...both(AR.second) }], [1, { rh: [0, 31, 0, TO], rf: PT, lh: [0, 3, 0, TO], ...both(AR.second) }], [1.5, { rh: [-31, 0, 0, TO], rf: PT, lh: [0, 3, 0, TO], ...both(AR.second) }], [2, {}]]),
+    'Passé': hold({ ...PASSE, lf: 0 }, 2), 'Développé': keys(2, [[0, {}], [0.7, { ...PASSE, lf: 0 }], [1.5, { rh: [90, 0, 0, TO], rf: PT, lh: [0, 2, 0, TO], la: AR.fifth, ra: AR.second }], [2, { rh: [90, 0, 0, TO], rf: PT, lh: [0, 2, 0, TO], la: AR.fifth, ra: AR.second }]]),
+    'Arabesque': hold({ lh: [0, 4, 0, TO], rh: [-85, 4, 0, TO], rf: PT, lean: 16, la: [85, 8, 0], ra: [0, 80, 6] }, 2), 'Attitude': hold({ lh: [0, 4, 0, TO], rh: [-70, 10, 90, 50], rf: PT, lean: 8, la: AR.fifth, ra: AR.second }, 2), 'Glissade': keys(2, [[0, {}], [0.5, { ...PLIE_T, ...both(AR.second) }], [0.9, { lh: [0, 3, 0, TO], rh: [0, 40, 0, TO], rf: PT, dx: 0.3, ...both(AR.second) }], [1.4, { lh: [0, 35, 0, TO], lf: PT, dx: 0.8, ...both(AR.second) }], [1.8, { ...PLIE_T, dx: 1, ...both(AR.second) }], [2, { dx: 1 }]]),
+    'Pas de bourrée': keys(1, [[0, {}], [0.33, { rh: [-15, 6, 35, TO], rf: 40, lf: RL }], [0.66, { lh: [0, 14, 10, TO], lf: RL, rf: RL, dx: 0.3 }], [1, { ...PLIE_T, dx: 0.3 }]]), 'Balancé': keys(2, [[0, {}], [0.5, { ...PLIE_T, dx: 0.4, ...both(AR.second) }], [1, { lh: [0, 3, 0, TO], rh: [0, 3, 0, TO], lf: RL, rf: RL, dx: 0.3, ...both(AR.second) }], [1.5, { ...PLIE_T, dx: 0.2, ...both(AR.second) }], [2, {}]]),
     'Port de bras': keys(2, [[0, {}], [0.5, both(AR.first)], [1, both(AR.fifth)], [1.5, both(AR.second)], [2, {}]]), 'Révérence': keys(2, [[0, {}], [0.8, { lean: 32, dy: -0.25, lh: [8, 6, 30], rh: [-20, 6, 10], ...both(AR.second) }], [1.4, { lean: 32, dy: -0.25, lh: [8, 6, 30], rh: [-20, 6, 10], ...both(AR.second) }], [2, {}]]),
-    'Jazz walk': walk(1, { dy: -0.2 }), 'Jazz run': walk(1, { run: true, dy: -0.15 }), 'Jazz hands': hold({ ...both(AR.jazz), dy: -0.1, lh: [4, 10, 18], rh: [4, 10, 18] }), 'Fan kick': fanKick,
-    'Hitch kick': jump({ rh: [95, 4, 0], lh: [60, 4, 90], ...both(AR.V) }), 'Battement': kick(125), 'Layout': hold({ lean: -32, rh: [80, 4, 0], lh: [0, 2, 12], ...both(AR.V) }),
+    'Jazz walk': bend(walk(1), 24), 'Jazz run': bend(walk(1, { run: true }), 20), 'Jazz hands': hold({ ...both(AR.jazz), dy: -0.1, lh: [4, 10, 18], rh: [4, 10, 18] }), 'Fan kick': keys(1, [[0, {}], [0.22, { rh: [45, -38, 0, 0], rf: PT, ...both(AR.second) }], [0.55, { rh: [115, 15, 0, 0], rf: PT, lean: -8, ...both(AR.second) }], [0.8, { rh: [55, 62, 0, 0], rf: PT, ...both(AR.second) }], [1, {}]]),
+    'Hitch kick': jump({ rh: [95, 4, 0, 0], lh: [60, 4, 90, 0], ...both(AR.V) }), 'Battement': kick(125), 'Layout': hold({ lean: -32, rh: [80, 4, 0, 0], rf: PT, lh: [10, 2, 20, 0], ...both(AR.V) }),
     'Fall': hold({ lean: 38, dy: -0.7, rh: [60, 4, 90], lh: [-30, 4, 10], ...both(AR.front) }), 'Contraction': hold({ lean: 26, dy: -0.3, lh: [10, 8, 30], rh: [10, 8, 30], ...both(AR.front) }),
     'Isolations': keys(2, [[0, {}], [0.5, { tilt: 9 }], [1, { tilt: -9 }], [1.5, { lean: 8 }], [2, {}]]), 'Shoulder roll': keys(1, [[0, {}], [0.5, { tilt: 6, lean: 6, ...both([20, 30, 40]) }], [1, {}]]),
-    'Stag': hold({ rh: [70, 4, 110], dy: 0.15, la: AR.fifth, ra: AR.second }), 'Fan': fanKick,
+    'Stag': hold({ rh: [70, 4, 110], dy: 0.15, la: AR.fifth, ra: AR.second }), 'Fan': keys(1, [[0, {}], [0.22, { rh: [45, -38, 0, 0], rf: PT, ...both(AR.second) }], [0.55, { rh: [115, 15, 0, 0], rf: PT, lean: -8, ...both(AR.second) }], [0.8, { rh: [55, 62, 0, 0], rf: PT, ...both(AR.second) }], [1, {}]]),
     'Bounce': pulse({ dy: -0.18, lh: [6, 8, 24], rh: [6, 8, 24], lean: 9, ...both([35, 25, 85]) }), 'Rock': keys(2, [[0, {}], [0.5, { lean: -12, dy: -0.08, ...both([30, 25, 90]) }], [1, { lean: 12, dy: -0.15 }], [1.5, { lean: -12, dy: -0.08 }], [2, {}]]),
     'Groove': keys(2, [[0, {}], [0.5, { dx: 0.3, dy: -0.16, tilt: 6, lh: [6, 8, 22], rh: [6, 8, 22], ...both([35, 25, 85]) }], [1, {}], [1.5, { dx: -0.3, dy: -0.16, tilt: -6, lh: [6, 8, 22], rh: [6, 8, 22], ...both([35, 25, 85]) }], [2, {}]]),
     'Two-step': stepTouch(0.45, [35, 25, 85]), 'Running man': keys(2, [[0, {}], [0.5, { dy: 0.06, rh: [62, 4, 95], lh: [-22, 4, 12], la: [45, 15, 70], ra: [-25, 15, 30] }], [1, { dy: -0.1, lh: [4, 4, 18], rh: [4, 4, 18] }],
       [1.5, { dy: 0.06, lh: [62, 4, 95], rh: [-22, 4, 12], ra: [45, 15, 70], la: [-25, 15, 30] }], [2, {}]]),
     'Body wave': bodyRoll(0), 'Arm wave': keys(2, [[0, {}], [0.5, { la: [0, 100, -20], ra: [0, 80, 20] }], [1, { la: [0, 80, 20], ra: [0, 100, -20] }], [1.5, { la: [0, 100, -20], ra: [0, 80, 20] }], [2, {}]]),
     'Pop': pulse({ lean: -6, dy: -0.06, ...both([30, 40, 90]) }), 'Lock': keys(1, [[0, {}], [0.3, { ...both(AR.punch), dy: -0.12 }], [0.6, { ...both([0, 90, 90]) }], [1, {}]]), 'Dougie': keys(2, [[0, {}], [0.5, { tilt: 10, dx: 0.25, dy: -0.12, ...both([20, 30, 70]) }], [1, {}], [1.5, { tilt: -10, dx: -0.25, dy: -0.12, ...both([20, 30, 70]) }], [2, {}]]),
-    'Footwork': walk(1, { run: true, dy: -0.2 }), 'Toprock': stepTouch(0.5, [40, 20, 90]), 'Hit': hold({ dy: -0.16, lh: [0, 20, 22], rh: [0, 20, 22], la: [0, 92, 0], ra: [0, 168, -5], tilt: -6 }, 1),
-    'Shuffle': shuffle, 'Flap': shuffle, 'Stamp': stomp, 'Stomp': stomp, 'Heel drop': pulse({ dy: 0.12 }), 'Toe tap': pulse({ rh: [-14, 6, 40] }), 'Riff': shuffle, 'Paddle and roll': walk(1, { dy: -0.1 }),
-    'Cramp roll': keys(1, [[0, {}], [0.25, { dy: 0.15 }], [0.5, { dy: 0.05 }], [0.75, { dy: 0.15 }], [1, {}]]), 'Time step': walk(2, { dy: -0.08 }), 'Buffalo': keys(1, [[0, {}], [0.4, { dy: 0.4, rh: [40, 4, 60], ...both(AR.second) }], [1, {}]]),
+    'Footwork': bend(walk(1, { run: true }), 26), 'Toprock': stepTouch(0.5, [40, 20, 90]), 'Hit': hold({ dy: -0.16, lh: [0, 20, 22], rh: [0, 20, 22], la: [0, 92, 0], ra: [0, 168, -5], tilt: -6 }, 1),
+    'Shuffle': keys(1, [[0, {}], [0.25, { rh: [28, 4, 30, 0], rf: -12 }], [0.5, { rh: [-8, 4, 30, 0], rf: 35 }], [0.75, { rh: [4, 4, 10, 0], rf: 20 }], [1, {}]]), 'Flap': keys(1, [[0, {}], [0.4, { rh: [28, 4, 30, 0], rf: -12 }], [0.75, { rh: [10, 4, 5, 0], rf: 15, fw: 0, dx: 0.15 }], [1, { dx: 0.2 }]]), 'Stamp': stomp, 'Stomp': stomp, 'Heel drop': pulse({ lf: 35, rf: 35 }), 'Toe tap': pulse({ rh: [-20, 4, 30, 0], rf: PT }), 'Riff': keys(1, [[0, {}], [0.35, { rh: [22, 4, 25, 0], rf: -10 }], [0.7, { rh: [10, 4, 15, 0], rf: -20 }], [1, {}]]), 'Paddle and roll': bend(walk(1), 16),
+    'Cramp roll': keys(1, [[0, { ...PLIE }], [0.25, { ...PLIE, rf: 40 }], [0.5, { ...PLIE, rf: 40, lf: 40 }], [0.75, { ...PLIE, lf: 40 }], [1, PLIE]]), 'Time step': bend(walk(2), 14), 'Buffalo': keys(1, [[0, {}], [0.4, { dy: 0.4, rh: [40, 4, 60], ...both(AR.second) }], [1, {}]]),
     'Maxie Ford': keys(1, [[0, {}], [0.3, shuffle.keys[1][1]], [0.6, { dy: 0.35, lh: [30, 4, 50] }], [1, {}]]), 'Pullback': jump({ dy: 0.5, lh: [-10, 4, 30], rh: [-10, 4, 30], ...both(AR.second) }),
     'Knee drop': hold(KNEEL), 'Knee slide': hold({ ...KNEEL, lean: -20, ...both(AR.V) }), 'Floor roll': hold({ ...KNEEL, lean: 40 }), 'Shoulder roll to floor': hold({ ...KNEEL, lean: 40 }), 'Sit': hold(SIT),
     'Lie down': hold({ ...SIT, lean: -60 }), 'Fan kick on the floor': keys(1, [[0, SIT], [0.5, { ...SIT, rh: [130, 30, 0] }], [1, SIT]]), 'Sweep': hold({ ...KNEEL, rh: [0, 60, 0], dy: -1.2 }), 'Get up': hold({}), 'Recover': hold({}),
@@ -146,12 +156,12 @@
   }
 
   // poses
-  const full = o => ({ ...BASE, ...o });
+  const full = o => { const p = { ...BASE, ...o }; ['lh', 'rh'].forEach(k => { if (p[k].length < 4) p[k] = [...p[k], 0, 0, 0, 0].slice(0, 4); }); return p; };
   const ease = x => x * x * (3 - 2 * x);
   function mix(a, b, k) { const o = {}; for (const key in BASE) { const A = a[key], B = b[key]; o[key] = Array.isArray(A) ? A.map((v, i) => v + (B[i] - v) * k) : A + (B - A) * k; } return o; }
   // smooth curves through a move's poses (no stop at each pose), the other way round for "other side"
   const TENSION = 0.75;
-  function mirrorPose(p) { return { ...p, lh: p.rh, rh: p.lh, la: p.ra, ra: p.la, dx: -p.dx, tilt: -p.tilt, spin: -p.spin, face: -p.face }; }
+  function mirrorPose(p) { return { ...p, lh: p.rh, rh: p.lh, lf: p.rf, rf: p.lf, la: p.ra, ra: p.la, dx: -p.dx, tilt: -p.tilt, spin: -p.spin, face: -p.face }; }
   function hermite(p0, p1, m0, m1, h, s) {
     const s2 = s * s, s3 = s2 * s, a = 2 * s3 - 3 * s2 + 1, b = s3 - 2 * s2 + s, c = -2 * s3 + 3 * s2, d = s3 - s2, o = {};
     for (const key in BASE) { const A = p0[key], B = p1[key], M0 = m0[key], M1 = m1[key];
@@ -194,7 +204,7 @@
   function groove(beat, amt) {
     const b = full({}); if (amt <= 0) return b; const ph = beat * Math.PI * 2;
     b.dy = -0.07 * amt * (1 - Math.cos(ph)) / 2; b.dx = 0.07 * amt * Math.sin(ph / 2); b.tilt = 2.5 * amt * Math.sin(ph / 2);
-    const k = 7 * amt * (1 - Math.cos(ph)) / 2; b.lh = [BASE.lh[0], BASE.lh[1], k]; b.rh = [BASE.rh[0], BASE.rh[1], k];
+    const k = 7 * amt * (1 - Math.cos(ph)) / 2; b.lh = [BASE.lh[0], BASE.lh[1], k, 0]; b.rh = [BASE.rh[0], BASE.rh[1], k, 0];
     b.la = [BASE.la[0] + 6 * amt * Math.sin(ph / 2), BASE.la[1], BASE.la[2] + 8 * amt]; b.ra = [BASE.ra[0] - 6 * amt * Math.sin(ph / 2), BASE.ra[1], BASE.ra[2] + 8 * amt];
     return b;
   }
@@ -236,60 +246,116 @@
   }
 
   // ---------- the figure ----------
+  // A dancer about 5 ft 6 in tall, in their own frame: +z their front, +y up, +x their left. Lengths in feet.
+  const LEN = { thigh: 1.45, shin: 1.4, foot: 0.62, heel: 0.12, upper: 0.95, fore: 0.85, hand: 0.3, pelvis: 0.3, sh: 0.5 };
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
   const rx = (v, a) => { a *= D2R; const c = Math.cos(a), s = Math.sin(a); return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]; };
-  const rz = (v, a) => { a *= D2R; const c = Math.cos(a), s = Math.sin(a); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]]; };
-  const fwd = (v, a) => rx(v, -a), DOWN = [0, -1, 0];
-  // in the dancer's own frame: +z their front, +y up, +x their left
+    const rz = (v, a) => { a *= D2R; const c = Math.cos(a), s = Math.sin(a); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]]; };
+  const about = (v, k, a) => { a *= D2R; const c = Math.cos(a), s = Math.sin(a), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - c);   // v turned a° about the unit axis k
+    return [v[0] * c + (k[1] * v[2] - k[2] * v[1]) * s + k[0] * d, v[1] * c + (k[2] * v[0] - k[0] * v[2]) * s + k[1] * d, v[2] * c + (k[0] * v[1] - k[1] * v[0]) * s + k[2] * d]; };
+  const fwd = (v, a) => rx(v, -a), DOWN = [0, -1, 0], STAND = LEN.thigh + LEN.shin;
+  // joints in 3D. The legs turn out from the hip; the foot points (lf/rf) from flat to the line of the shin.
+  // The body then stands on its lowest point (toes, heels, a knee or the seat); dy above 0.25 ft lifts it into the air.
   function skeleton(p) {
-    const hip = [0, 3.0 + p.dy, 0], up = rz(rx([0, 1, 0], p.lean), -p.tilt), neck = add(hip, mul(up, 1.75)), head = add(neck, mul(up, 0.5)), parts = [];
-    const leg = (s, a) => { const h = add(hip, [s * 0.3, 0, 0]), k = add(h, mul(rz(fwd(DOWN, a[0]), s * a[1]), 1.5)), f = add(k, mul(rz(fwd(DOWN, a[0] - a[2]), s * a[1]), 1.45));
-      parts.push({ a: h, b: k, w: 0.4, s }, { a: k, b: f, w: 0.3, s }); };
-    const arm = (s, a) => { const sh = add(add(neck, [s * 0.5, 0, 0]), mul(up, -0.2)), e = add(sh, mul(fwd(rz(DOWN, s * a[1]), a[0]), 1.0)), w = add(e, mul(fwd(rz(DOWN, s * (a[1] - a[2])), a[0] + a[2] * 0.3), 0.95));
-      parts.push({ a: sh, b: e, w: 0.26, s }, { a: e, b: w, w: 0.22, s }); };
-    leg(1, p.lh); leg(-1, p.rh); arm(1, p.la); arm(-1, p.ra);
-    return { hip, neck, head, up, parts };
+    p = full(p);
+    const up = rz(rx([0, 1, 0], p.lean), -p.tilt), side = rz(rx([1, 0, 0], p.lean), -p.tilt);
+    // turnout turns the leg about the thigh bone, as the hip does: the knee and foot face out, the thigh stays put
+    // (a turned-out plié or passé opens the knees by taking the thigh out to the side, a[1])
+    const leg = (s, a, pf) => { const hj = [s * LEN.pelvis, 0, 0], td = rz(fwd(DOWN, a[0]), s * a[1]), tw = v => about(v, td, -s * a[3]);
+      const k = add(hj, mul(td, LEN.thigh)), an = add(k, mul(tw(rz(fwd(DOWN, a[0] - a[2]), s * a[1])), LEN.shin));
+      const fd = tw(rz(fwd(DOWN, a[0] - a[2] + 90 - pf), s * a[1]));
+      return { hj, k, an, toe: add(an, mul(fd, LEN.foot)), heel: add(an, mul(fd, -LEN.heel)) }; };
+    const l = leg(1, p.lh, p.lf), r = leg(-1, p.rh, p.rf), seat = mul(up, -0.25)[1];
+    const ground = Math.min(l.toe[1], l.heel[1], l.k[1] - 0.12, r.toe[1], r.heel[1], r.k[1] - 0.12, seat);
+    // in the air the hips rise from standing height, whatever shape the legs make (a tuck or a straddle does not sink)
+    const air = Math.max(0, p.dy - 0.25) * 1.25, lift = -ground, k = Math.min(1, air / 0.5);
+    const hy = lift + (Math.max(lift, STAND) - lift) * k + air, H = v => [v[0], v[1] + hy, v[2]];
+    const LG = g => ({ hj: H(g.hj), k: H(g.k), an: H(g.an), toe: H(g.toe), heel: H(g.heel) });
+    const hip = [0, hy, 0], waist = add(hip, mul(up, 0.6)), chest = add(hip, mul(up, 1.15)), neck = add(hip, mul(up, 1.55)), head = add(neck, mul(up, 0.5));
+    const arm = (s, a) => { const sh = add(add(neck, mul(side, s * LEN.sh)), mul(up, -0.18)), e = add(sh, mul(fwd(rz(DOWN, s * a[1]), a[0]), LEN.upper));
+      const fd = fwd(rz(DOWN, s * (a[1] - a[2])), a[0] + a[2] * 0.3), w = add(e, mul(fd, LEN.fore)); return { sh, e, w, h: add(w, mul(fd, LEN.hand)) }; };
+    return { p, up, side, air, hip, waist, chest, neck, head, legs: { l: LG(l), r: LG(r) }, arms: { l: arm(1, p.la), r: arm(-1, p.ra) } };
   }
   function shade(hex, f) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex; const n = parseInt(m[1], 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
     if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
     return `rgb(${r | 0},${g | 0},${b | 0})`;
   }
+  // a tapered limb from screen point A (radius ra) to B (rb), lit from the upper left
+  function limb(c, A, B, ra, rb, col, o) {
+    const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1e-6, nx = -dy / d, ny = dx / d, a0 = Math.atan2(ny, nx);
+    c.beginPath(); c.arc(A[0], A[1], ra, a0, a0 + Math.PI); c.arc(B[0], B[1], rb, a0 + Math.PI, a0 + 2 * Math.PI); c.closePath();
+    if (o.flat) c.fillStyle = col;
+    else { const r = Math.max(ra, rb), g = c.createLinearGradient(A[0] + nx * r, A[1] + ny * r, A[0] - nx * r, A[1] - ny * r), lit = -0.6 * nx - 0.8 * ny > 0;
+      g.addColorStop(0, shade(col, lit ? 0.28 : -0.35)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, lit ? -0.35 : 0.28)); c.fillStyle = g; }
+    c.fill(); if (o.line) { c.strokeStyle = o.line; c.lineWidth = o.lw; c.stroke(); }
+  }
+  function oval(c, P, rx, ry, rot, col, o) {
+    c.beginPath(); c.ellipse(P[0], P[1], rx, ry, rot, 0, Math.PI * 2);
+    if (o.flat) c.fillStyle = col;
+    else { const r = Math.max(rx, ry), g = c.createRadialGradient(P[0] - r * 0.3, P[1] - r * 0.35, r * 0.1, P[0], P[1], r * 1.05); g.addColorStop(0, shade(col, 0.28)); g.addColorStop(1, shade(col, -0.32)); c.fillStyle = g; }
+    c.fill(); if (o.line) { c.strokeStyle = o.line; c.lineWidth = o.lw; c.stroke(); }
+  }
+  // looks: costume (skin, hair in a bun, leotard in the dancer's colour, tights, shoes), mannequin, toon, silhouette, stick
+  const STYLES = ['costume', 'mannequin', 'toon', 'silhouette', 'stick'];
+  const SKINS = ['#f1c7a5', '#d9a27a', '#b07650', '#7a4b2e', '#e8b896', '#c68a62'], HAIRS = ['#2b1a12', '#5a3a22', '#141010', '#a8743d', '#3a2416', '#6b4226'];
+  const pick = (id, n) => { let h = 7; String(id == null ? '' : id).split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) | 0; }); return Math.abs(h) % n; };
   // a: {d, q:[x, y] on stage, deg facing, pr(x, h, y) → screen, px (pixels per foot here), cam:{C}}; returns the head [x, y, r]
-  function figure(pose) {
+  function figure(pose, look) {
     return (c, a) => {
-      const p = pose, r0 = a.deg * D2R, F0 = [Math.sin(r0), -Math.cos(r0)], L0 = [-F0[1], F0[0]];
+      const p = full(pose), st = STYLES.includes(look) ? look : style, col = a.d.color || '#E8528A', px = a.px, ink = '#151826';
+      const r0 = a.deg * D2R, F0 = [Math.sin(r0), -Math.cos(r0)], L0 = [-F0[1], F0[0]];
       const turnTo = ((a.deg - p.face) % 360 + 540) % 360 - 180, r = (a.deg - p.spin - p.fw * turnTo) * D2R, F = [Math.sin(r), -Math.cos(r)], L = [-F[1], F[0]];
       const bx = a.q[0] + p.dx * L0[0], by = a.q[1] + p.dx * L0[1];
-      const W = v => [bx + v[0] * L[0] + v[2] * F[0], v[1], by + v[0] * L[1] + v[2] * F[1]];
-      const P = v => { const w = W(v); return a.pr(w[0], w[1], w[2]); };
-      const sk = skeleton(p), px = a.px, col = a.d.color || '#E8528A';
-      const sideZ = s => P([s * 0.5, sk.neck[1], 0])[2], far = sideZ(1) > sideZ(-1) ? 1 : -1;
-      const list = sk.parts.map(s => { const A = P(s.a), B = P(s.b); return { A, B, w: s.w, s: s.s, z: (A[2] + B[2]) / 2 }; });
-      const hipS = P(sk.hip), neckS = P(sk.neck); list.push({ torso: true, z: (hipS[2] + neckS[2]) / 2 });
-      list.sort((x, y) => y.z - x.z);
-      c.lineCap = 'round'; c.lineJoin = 'round';
-      list.forEach(s => {
-        if (s.torso) {
-          const q = [P(add(sk.neck, [0.48, -0.15, 0])), P(add(sk.neck, [-0.48, -0.15, 0])), P(add(sk.hip, [-0.34, 0.05, 0])), P(add(sk.hip, [0.34, 0.05, 0]))];
-          c.fillStyle = c.strokeStyle = shade(col, -0.12); c.lineWidth = 0.28 * px;
-          c.beginPath(); q.forEach((v, i) => i ? c.lineTo(v[0], v[1]) : c.moveTo(v[0], v[1])); c.closePath(); c.fill(); c.stroke();
-          const hd = P(sk.head); c.strokeStyle = shade(col, 0.2); c.lineWidth = 0.18 * px; c.beginPath(); c.moveTo(neckS[0], neckS[1]); c.lineTo(hd[0], hd[1]); c.stroke();
-          return;
-        }
-        c.strokeStyle = s.s === far ? shade(col, -0.32) : col; c.lineWidth = s.w * px; c.beginPath(); c.moveTo(s.A[0], s.A[1]); c.lineTo(s.B[0], s.B[1]); c.stroke();
+      const W = v => [bx + v[0] * L[0] + v[2] * F[0], v[1], by + v[0] * L[1] + v[2] * F[1]], P = v => { const w = W(v); return a.pr(w[0], w[1], w[2]); };
+      const sk = skeleton(p), skin = SKINS[pick(a.d.id, SKINS.length)], hairC = HAIRS[pick(a.d.id + 'h', HAIRS.length)];
+      const flat = st === 'silhouette' || st === 'toon', line = st === 'toon' ? ink : null, lw = Math.max(1, px * 0.06), o = { flat, line, lw };
+      const base = st === 'silhouette' ? ink : col, legC = st === 'costume' ? shade(col, -0.45) : base, armC = st === 'costume' ? skin : base;
+      const shoe = st === 'costume' ? '#f3c4c4' : st === 'silhouette' ? ink : st === 'stick' ? col : shade(legC, -0.15);
+      // shadow on the floor, smaller in the air
+      const fl = P([0, 0, 0]), sh = 1 / (1 + sk.air * 0.6); c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(fl[0], fl[1], 0.9 * px * sh, 0.28 * px * sh, 0, 0, Math.PI * 2); c.fill();
+      const items = [], push = (z, fn) => items.push({ z, fn });
+      const seg = (u, v, ra, rb, cc, bias) => { const A = P(u), B = P(v); push((A[2] + B[2]) / 2 + (bias || 0), () => {
+        if (st === 'stick') { c.strokeStyle = cc; c.lineCap = 'round'; c.lineWidth = (ra + rb) * px; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); return; }
+        limb(c, A, B, ra * px, rb * px, cc, o);
+        if (st === 'mannequin') { c.fillStyle = shade(cc, -0.2); c.beginPath(); c.arc(A[0], A[1], ra * px * 0.8, 0, Math.PI * 2); c.fill(); } }); };
+      ['l', 'r'].forEach(k => { const g = sk.legs[k]; seg(g.hj, g.k, 0.3, 0.19, legC); seg(g.k, g.an, 0.19, 0.11, legC); seg(g.heel, g.toe, 0.11, 0.075, shoe, -0.01); });
+      ['l', 'r'].forEach(k => { const m = sk.arms[k]; seg(m.sh, m.e, 0.16, 0.12, armC); seg(m.e, m.w, 0.12, 0.08, armC); seg(m.w, m.h, 0.09, 0.065, armC); });
+      // the torso: shoulders, chest, waist and hips as one smooth shape
+      const T = (b, x, y) => add(add(b, mul(sk.side, x)), mul(sk.up, y));
+      const tor = [T(sk.neck, 0.48, -0.2), T(sk.chest, 0.42, 0), T(sk.waist, 0.3, 0), T(sk.hip, 0.4, 0), T(sk.hip, 0.36, -0.25), T(sk.hip, -0.36, -0.25), T(sk.hip, -0.4, 0), T(sk.waist, -0.3, 0), T(sk.chest, -0.42, 0), T(sk.neck, -0.48, -0.2)];
+      push((P(sk.hip)[2] + P(sk.neck)[2]) / 2, () => {
+        const Q = tor.map(P);
+        if (st === 'stick') { c.fillStyle = c.strokeStyle = shade(col, -0.12); c.lineWidth = 0.28 * px; c.beginPath(); [Q[0], Q[9], Q[5], Q[4]].forEach((v, i) => i ? c.lineTo(v[0], v[1]) : c.moveTo(v[0], v[1])); c.closePath(); c.fill(); c.stroke(); return; }
+        c.beginPath(); c.moveTo(Q[0][0], Q[0][1]); for (let i = 1; i < Q.length; i++) { const u = Q[i - 1], v = Q[i]; c.quadraticCurveTo(u[0], u[1], (u[0] + v[0]) / 2, (u[1] + v[1]) / 2); } c.lineTo(Q[9][0], Q[9][1]); c.closePath();
+        if (flat) c.fillStyle = base;
+        else { const u = P(sk.neck), v = P(sk.hip), mx = (u[0] + v[0]) / 2, my = (u[1] + v[1]) / 2, rr = Math.hypot(u[0] - v[0], u[1] - v[1]) || 1;
+          const g = c.createRadialGradient(mx - rr * 0.25, my - rr * 0.3, rr * 0.05, mx, my, rr * 0.75); g.addColorStop(0, shade(base, 0.25)); g.addColorStop(1, shade(base, -0.3)); c.fillStyle = g; }
+        c.fill(); if (line) { c.strokeStyle = line; c.lineWidth = lw; c.stroke(); }
       });
-      const head = P(sk.head), hr = 0.36 * px, hw = W(sk.head), front = [F[0], 0, F[1]];
-      const toCam = a.cam ? [a.cam.C[0] - hw[0], a.cam.C[1] - hw[1], a.cam.C[2] - hw[2]] : [0, 0, -1];
-      const facing = front[0] * toCam[0] + front[2] * toCam[2];
-      const hair = P(add(add(sk.head, [0, 0.07, 0]), [0, 0, -0.12]));
-      const drawHair = () => { c.fillStyle = shade(col, -0.58); c.beginPath(); c.arc(hair[0], hair[1], hr * 1.02, 0, Math.PI * 2); c.fill(); };
-      if (facing > 0) drawHair();
-      c.fillStyle = shade(col, 0.55); c.beginPath(); c.arc(head[0], head[1], hr, 0, Math.PI * 2); c.fill();
-      if (facing <= 0) drawHair();
-      return [head[0], head[1], hr];
+      // neck, head and hair (a bun at the back), drawn on the right side of the face for where the camera is
+      const hc = P(sk.head), nb = P(sk.neck), hw = W(sk.head), hr = 0.36 * px, top = P(add(sk.head, sk.up)), ang = Math.atan2(top[1] - hc[1], top[0] - hc[0]) + Math.PI / 2;
+      const toCam = a.cam && a.cam.C ? [a.cam.C[0] - hw[0], a.cam.C[2] - hw[2]] : [0, 1], facing = F[0] * toCam[0] + F[1] * toCam[1];
+      push(hc[2] - 0.01, () => {
+        const headC = st === 'costume' ? skin : st === 'silhouette' ? ink : st === 'stick' ? shade(col, 0.55) : col, hairCol = st === 'toon' ? shade(col, -0.6) : hairC, hairy = st === 'costume' || st === 'toon';
+        if (st !== 'stick') limb(c, nb, P(add(sk.neck, mul(sk.up, 0.28))), 0.11 * px, 0.1 * px, headC, o);
+        const hair = () => { if (!hairy) return; oval(c, P(add(add(sk.head, mul(sk.up, 0.06)), [0, 0, -0.1])), hr * 1.04, hr * 1.08, ang, hairCol, o);
+          oval(c, P(add(add(sk.head, mul(sk.up, 0.3)), [0, 0, -0.28])), hr * 0.45, hr * 0.45, 0, hairCol, o); };
+        if (facing > 0) hair();
+        if (st === 'stick') { c.fillStyle = headC; c.beginPath(); c.arc(hc[0], hc[1], hr, 0, Math.PI * 2); c.fill(); } else oval(c, hc, hr * 0.86, hr * 1.05, ang, headC, o);
+        if (st === 'mannequin' && facing > 0) { const n = P(add(sk.head, [0, -0.02, 0.34])); c.fillStyle = shade(headC, -0.25); c.beginPath(); c.arc(n[0], n[1], hr * 0.12, 0, Math.PI * 2); c.fill(); }
+        if (facing <= 0) hair();
+        if (hairy && facing > 0) oval(c, P(add(add(sk.head, mul(sk.up, 0.22)), [0, 0, 0.12])), hr * 0.8, hr * 0.42, ang, hairCol, { flat: true });
+      });
+      const glow = st === 'silhouette'; if (glow) { c.save(); c.shadowColor = col; c.shadowBlur = px * 0.9; }
+      items.sort((u, v) => v.z - u.z).forEach(t => t.fn());
+      if (glow) c.restore();
+      return [hc[0], hc[1], hr];
     };
   }
+  // the look, remembered on this device
+  let style = 'costume'; try { const s = root.localStorage && root.localStorage.getItem('dancer3d'); if (STYLES.includes(s)) style = s; } catch (_) {}
+  function setStyle(s) { if (!STYLES.includes(s)) return; style = s; try { root.localStorage.setItem('dancer3d', s); } catch (_) {} }
   // on/off switch, remembered on this device. The apps check SMotion.on before drawing moving dancers.
   let on = true; try { on = root.localStorage && root.localStorage.getItem('motion3d') !== 'off'; } catch (_) {}
   function setOn(v) { on = !!v; try { root.localStorage.setItem('motion3d', on ? 'on' : 'off'); } catch (_) {}
@@ -310,5 +376,5 @@
     new MutationObserver(sync).observe(cv, { attributes: true, attributeFilter: ['style'] });
     cv.__mo = b; return b;
   }
-  root.SMotion = { BASE, MOVES, NAMES, plan, at, poseOf, figure, skeleton, toggle, setOn, get on() { return on; } };
+  root.SMotion = { BASE, MOVES, NAMES, STYLES, plan, at, poseOf, figure, skeleton, toggle, setOn, setStyle, get on() { return on; }, get style() { return style; } };
 })(typeof window !== 'undefined' ? window : globalThis);
