@@ -4,7 +4,9 @@
    Each move is a few hand-made poses (joint angles) timed in counts, so it follows the tempo and speed.
 
    SMotion.plan(text, per)              the moves found in one note: [{name, start, len}] (start 0-based, in counts)
-   SMotion.at(notes, phrase, within, per)   the pose at that moment (within = counts into the 8-count, may be
+   SMotion.forDancer(text, name)        the part of a note that one dancer dances: shared sentences plus their group's
+                                        ("Group A (Maya, Ava): … Group B (Lily, Zoe): …"; "All:" is everyone)
+   SMotion.at(notes, phrase, within, per, name)   the pose at that moment (for that dancer, when a note has groups) (within = counts into the 8-count, may be
                                         fractional), BASE when the number uses moves but none is on, or null when
                                         no note in the number names a move (the 3D view then draws its usual figure)
    SMotion.figure(pose, look)           a drawing function for stagecore's render3D (o.figure); look is one of SMotion.STYLES
@@ -155,6 +157,23 @@
     if (planCache.size > 400) planCache.clear(); planCache.set(ck, out); return out;
   }
 
+  // groups in a note: "Group A (Maya, Ava): Pirouette 1-2. Group B (Lily): Walk 1-4." Text before the first label, and
+  // after "All:", is everyone's; a group's sentences are only for the dancers named in its brackets.
+  const GROUP = /(^|[.;!?]\s*|\n\s*)(all|everyone|todos|(?:group|grupo)\s+[\p{L}\d]+)\s*(?:\(([^)]*)\))?\s*:/giu;
+  const partCache = new Map();
+  function forDancer(text, name) {
+    text = String(text || ''); GROUP.lastIndex = 0; if (!GROUP.test(text)) return text;
+    const ck = name + '\u0001' + text; if (partCache.has(ck)) return partCache.get(ck);
+    const me = String(name || '').trim().toLowerCase(), out = []; let m, at = 0, mine = true; GROUP.lastIndex = 0;
+    while ((m = GROUP.exec(text))) {
+      if (mine) out.push(text.slice(at, m.index + m[1].length));
+      const who = m[2].toLowerCase(); mine = /^(all|everyone|todos)$/.test(who) || (m[3] || '').split(',').some(n => n.trim().toLowerCase() === me && me);
+      at = m.index + m[0].length;
+    }
+    if (mine) out.push(text.slice(at));
+    const r = out.join(' ').replace(/\s+/g, ' ').trim(); if (partCache.size > 2000) partCache.clear(); partCache.set(ck, r); return r;
+  }
+
   // poses
   const full = o => { const p = { ...BASE, ...o }; ['lh', 'rh'].forEach(k => { if (p[k].length < 4) p[k] = [...p[k], 0, 0, 0, 0].slice(0, 4); }); return p; };
   const ease = x => x * x * (3 - 2 * x);
@@ -209,10 +228,11 @@
     return b;
   }
   const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
-  function at(notes, phrase, within, per) {
+  function at(notes, phrase, within, per, name) {
     per = per || 8; if (!notes || !uses(notes)) return null;
-    const P = plan(notes[phrase], per), nextP = plan(notes[phrase + 1], per);
-    const prevP = plan(notes[phrase - 1], per), prevLast = prevP.length ? prevP[prevP.length - 1] : null;
+    const N = p => name == null || notes[p] == null ? notes[p] : forDancer(notes[p], name);
+    const P = plan(N(phrase), per), nextP = plan(N(phrase + 1), per);
+    const prevP = plan(N(phrase - 1), per), prevLast = prevP.length ? prevP[prevP.length - 1] : null;
     let carry = prevLast && prevLast.start + prevLast.len >= per ? endPose(prevLast) : null;   // a move that ran to the end of the last 8-count
     let lastEnd = carry ? 0 : -9, lastPose = carry;
     for (let i = 0; i < P.length; i++) {
@@ -376,5 +396,5 @@
     new MutationObserver(sync).observe(cv, { attributes: true, attributeFilter: ['style'] });
     cv.__mo = b; return b;
   }
-  root.SMotion = { BASE, MOVES, NAMES, STYLES, plan, at, poseOf, figure, skeleton, toggle, setOn, setStyle, get on() { return on; }, get style() { return style; } };
+  root.SMotion = { BASE, MOVES, NAMES, STYLES, plan, at, forDancer, poseOf, figure, skeleton, toggle, setOn, setStyle, get on() { return on; }, get style() { return style; } };
 })(typeof window !== 'undefined' ? window : globalThis);

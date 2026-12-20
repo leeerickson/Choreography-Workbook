@@ -60,6 +60,12 @@ function makeSong(file){
     if (shots) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(shots, 'phone-choreograph-done.png') }); }
     await page.click('#ebUndo'); await page.waitForTimeout(300);
     ok(await page.inputValue('#noteEdit') === '', 'Undo takes the notes back');
+    await page.click('#ebRedo'); await page.waitForTimeout(300);
+    await page.click('#autoBtn'); await page.waitForSelector('#eSheet:not([hidden]) #aClear');
+    await page.click('#aClear'); await page.waitForTimeout(400);
+    ok(await page.isHidden('#eSheet') && await page.inputValue('#noteEdit') === '' && await page.evaluate(() => !Object.values(window.cur ? window.cur.notes : {}).some(Boolean)), 'Clear all choreo empties the notes');
+    await page.click('#ebUndo'); await page.waitForTimeout(300);
+    ok(await page.inputValue('#noteEdit') !== '', 'Undo brings the cleared notes back');
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   } catch (e) { console.log('FAIL ' + e.message); process.exitCode = 1; }
   await browser.close(); server.close();

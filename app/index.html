@@ -535,7 +535,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
     </div>
     <div class="col">
       <div class="panel">
-        <div class="panel-head"><h2>Count sheet</h2><span class="muted">Shows in Rehearse and on the printout</span><button class="btn small" id="autoBtn" data-icon="sparkles" type="button" title="Let the app write steps that fit the music, for the whole song or one part">Choreograph for me</button><button class="btn small" id="movesBtn" data-icon="footprints" type="button" title="Add common dance moves to a note">Dance moves</button></div>
+        <div class="panel-head"><h2>Count sheet</h2><span class="muted">Shows in Rehearse and on the printout</span><button class="btn small" id="autoBtn" data-icon="sparkles" type="button" title="Let the app write steps that fit the music, for the whole song or one part">Choreograph for me</button><button class="btn small" id="clearChoreoBtn" data-icon="eraser" type="button" title="Clear every 8-count note and every formation after the first (Undo brings them back)">Clear all choreo</button><button class="btn small" id="movesBtn" data-icon="footprints" type="button" title="Add common dance moves to a note">Dance moves</button></div>
         <div class="suggest auto" id="autoBox" hidden></div>
         <div class="sheet" id="sheet"></div>
       </div>
@@ -978,10 +978,9 @@ const ptsD = pts => pts.length ? 'M' + pts.map(q => q[0].toFixed(1)+' '+q[1].toF
 /* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
 function motionFigure(t){
   if (!window.SMotion) return null;
-  let pose = null;
-  if (SMotion.on && cur && beatLen() > 0) { const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
-    pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); }
-  const fig = SMotion.figure(pose || SMotion.BASE); return () => fig;   // standing still when no move is on
+  if (!(SMotion.on && cur && beatLen() > 0)) { const still = SMotion.figure(SMotion.BASE); return () => still; }   // standing still
+  const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1, w = bf < 0 ? 0 : bf - (ph - 1) * cur.phrase;
+  return d => SMotion.figure(SMotion.at(cur.notes, ph, w, cur.phrase, d.name) || SMotion.BASE);   // each dancer their own group's moves
 }
 function makeStage(svg, interactive){
   const wrap = svg.parentElement, cv = wrap.querySelector('canvas.stage3d');
@@ -2439,6 +2438,11 @@ let lastNoteBox = null;
    Writes 8-count notes (and formations, if you like) that follow the song's sections and loudness, for the whole song,
    one section, the picked range or one 8-count. You see the steps first; "Use these" writes them, and Undo takes them back. */
 let autoSeed = 0, autoPlan = null;
+// dancer names, the front of the stage first (from the first formation), so "Choreograph for me" can split front and back groups
+function frontFirst(){
+  const pos = (SC.stateAt(cur, 0) || {}).pos || {};
+  return cur.dancers.map((d, i) => ({n:d.name, y:pos[d.id] ? pos[d.id][1] : 99, x:pos[d.id] ? pos[d.id][0] : 0, i})).sort((a, b) => a.y - b.y || a.x - b.x || a.i - b.i).map(o => o.n);
+}
 function phraseEnergy(){
   const pk = cur.peaks, total = totalPhrases(), d = dur(); if (!pk || !pk.length || !(d > 0)) return null;
   const N = pk.length, raw = [];
@@ -2458,7 +2462,7 @@ function autoMake(){
   const [from, to] = autoRange($('autoScope').value), level = +$('autoLevel').value, keep = $('autoKeep').checked, forms = $('autoForms').checked && cur.dancers.length >= 2;
   try { localStorage.setItem('autoLevel', String(level)); } catch(_){}
   const hasForms = (a, b) => cur.formations.some(f => { const p = Math.floor(f.at/cur.phrase)+1; return p >= a && p <= b; });
-  autoPlan = SChoreo.plan({sections:cur.sections, total:totalPhrases(), per:cur.phrase, bpm:cur.bpm, style:cur.style, notes:cur.notes, energy:phraseEnergy(), dancers:cur.dancers.length, hasForms},
+  autoPlan = SChoreo.plan({sections:cur.sections, total:totalPhrases(), per:cur.phrase, bpm:cur.bpm, style:cur.style, notes:cur.notes, energy:phraseEnergy(), dancers:cur.dancers.length, names:frontFirst(), hasForms},
     {from, to, level, keep, forms, seed:autoSeed});
   const out = $('autoOut'), P = autoPlan, secTape = name => { const i = cur.sections.findIndex(s => s.name === name); return `var(${TAPES[Math.max(0,i)%6]})`; };
   const fresh = P.rows.filter(r => !r.kept).length;
@@ -2500,6 +2504,7 @@ $('autoBtn').addEventListener('click', () => {
   const secOpts = cur.sections.map((s, i) => s.start > total ? '' : `<option value="s${i}" ${anyNotes && i === si ? 'selected' : ''}>${esc(s.name)} (${word()}s ${s.start}–${Math.min(total, sectionEnd(i))})</option>`).join('');
   box.innerHTML = `<b>Choreograph for me</b>
     <span class="muted">The app writes steps that fit this song: the same steps every chorus, phrases mirrored and then varied, bigger moves where the music is louder, contrast in the bridge, and a held final pose. Style: <b data-noi18n>${esc(cur.style || 'Other')}</b> (change it at the top). Every move is acted out in the 3D view.</span>
+    <span class="muted">Above Beginner, groups of dancers (front and back) sometimes dance their own moves, and each level up changes formation more often.</span>
     <div class="inline auto-opts">
       <label>Fill <select id="autoScope"><option value="all" ${anyNotes ? '' : 'selected'}>The whole song</option>${secOpts}${UI.loop ? '<option value="loop">The picked range</option>' : ''}<option value="here">This ${word()} (${esc(phraseLabel(here))})</option></select></label>
       <label>Level <select id="autoLevel"><option value="1">Beginner</option><option value="2">Intermediate</option><option value="3">Advanced</option></select></label>
@@ -2512,6 +2517,15 @@ $('autoBtn').addEventListener('click', () => {
   ['autoScope', 'autoLevel', 'autoKeep', 'autoForms'].forEach(id => $(id).addEventListener('change', autoMake));
   autoMake();
 });
+/* Clear all choreo: every 8-count note and every formation after the first (the dancers keep their starting spots). Undo brings it back. */
+function clearChoreo(){
+  const n = Object.values(cur.notes).filter(v => v && String(v).trim()).length; sortF(); const m = Math.max(0, cur.formations.length - 1);
+  if (!n && !m){ toast('There is no choreo to clear.'); return; }
+  cur.notes = {}; cur.formations = cur.formations.slice(0, 1); autoPlan = null; $('autoBox').hidden = true;
+  computeWarnings(); save(); renderAll();
+  toast(`Cleared ${n} ${word()} note${n === 1 ? '' : 's'}${m ? ` and ${m} formation${m === 1 ? '' : 's'}` : ''}. Undo brings them back.`);
+}
+$('clearChoreoBtn').addEventListener('click', clearChoreo);
 $('movesBtn').addEventListener('pointerdown', e => e.preventDefault());
 $('movesBtn').addEventListener('click', () => SMoves.open(() => (lastNoteBox && document.getElementById(lastNoteBox)) || document.getElementById('note' + Math.max(1, posAt(aud.currentTime || 0).phrase || 1)) || document.querySelector('#sheet textarea'),
   {title:'Dance moves', onAdd: () => { const t = document.getElementById(lastNoteBox || ''); if (t) t.scrollIntoView({block:'nearest'}); }}));

@@ -14,11 +14,17 @@
      down into a held final pose. Louder 8-counts (from the song's waveform) get bigger moves.
    - Formations change at section starts, with dancers travelling on the last counts before; choruses face the
      audience (V, diamond), bridges open out (circle, arc), and a repeated section returns to its shape.
+   - Unison and contrast (above Beginner): most 8-counts are danced by everyone together, but some split the dancers
+     into groups (front and back of the stage) doing different moves at the same time, and at Advanced there is call
+     and response (one group dances while the other holds, then they swap). Written as "Group A (Maya, Ava): …
+     Group B (Lily, Zoe): …"; the 3D view gives each dancer their own group's moves.
+   - More formation changes as the level goes up: Beginner changes at each section (and halfway through a long one),
+     Intermediate every 3 8-counts, Advanced every 2 with shorter travels.
    Every move it writes is one the 3D view can act out (app/motion.js), with its counts, e.g. "Step touch 1-2, Hit 8".
 
    SChoreo.plan(input, opts)   -> {notes:{phrase:text}, rows:[…], sections:[…], formations:[…]}
      input: {sections:[{name,start}], total, per, bpm, style, notes, energy:[per phrase 0..1, index 1..total] | null,
-             dancers: count, hasForms(fromPhrase, toPhrase) -> bool}
+             dancers: count, names: dancer names front of the stage first (for groups), hasForms(fromPhrase, toPhrase) -> bool}
      opts:  {from, to (phrases, inclusive; default whole song), level 1-3, keep (keep notes already written),
              forms (plan formations), seed}
      rows:  [{p, section, role, text, why, kept}]   formations: [{name, at (beat), travel, kind, stagger}]
@@ -156,7 +162,7 @@
   const text = mv => mv.map(m => `${say(m.n)} ${counts(m.s, m.l)}`).join(', ');
   const ES = { 'Repeat on the left:': 'Repite a la izquierda:', 'Same steps backwards:': 'Los mismos pasos al revés:', 'Half time:': 'A medio tiempo:', 'Go low:': 'Abajo:',
     'Add a turn:': 'Añade un giro:', 'Bigger:': 'Más grande:', 'In canon by rows:': 'En canon por filas:', 'Opening pose, head down:': 'Pose inicial, cabeza abajo:',
-    'Final pose:': 'Pose final:', 'travel to the': 'desplázate a', 'Build:': 'Crece:' };
+    'Final pose:': 'Pose final:', 'travel to the': 'desplázate a', 'Build:': 'Crece:', 'Group': 'Grupo', 'Hold': 'Quieto' };
   const tr = s => (root.SI18N && root.SI18N.lang === 'es' && ES[s]) || s;
 
   // the choreographic devices, applied to a motif
@@ -198,6 +204,11 @@
     const firstOfKey = {}; secs.forEach(s => { if (firstOfKey[s.key] == null) firstOfKey[s.key] = s.i; });
 
     const notes = {}, rows = [], motifs = {};
+    // groups for contrast and call and response (not at Beginner): the front of the stage, the back (and the middle at Advanced)
+    const names = (input.names || []).map(n => String(n || '').replace(/[():.;]/g, '').trim()).filter(Boolean);
+    const nG = level < 2 || names.length < 2 ? 1 : level >= 3 && names.length >= 6 ? 3 : 2, groups = [];
+    for (let g = 0; g < nG; g++) groups.push(names.slice(Math.round(g * names.length / nG), Math.round((g + 1) * names.length / nG)));
+    const gText = parts => parts.map((x, g) => `${tr('Group')} ${'ABC'[g]} (${groups[g].join(', ')}): ${x.pre ? tr(x.pre) + ' ' : ''}${text(x.mv)}.`).join(' ');
     const E = (s, p) => { const b = BASE_E[s.role] || 2; return energy && energy[p] != null ? Math.max(1, Math.min(3, b * 0.6 + (1 + 2 * energy[p]) * 0.4)) : b; };
     // the formation each section starts in (only where the dancers have none yet)
     const formations = [], shapeOfKey = {};
@@ -216,10 +227,15 @@
         const at = (s.start - 1) * per, f = { name: `${s.name} ${SHAPE_NAME[kind] || kind}`, at, travel: at === 0 ? 0 : Math.min(per / 2, 4), kind };
         if (s.role === 'bridge') f.stagger = { order: 'front', len: 2 };
         formations.push(f); formAt[s.start] = f;
-        // a long section changes shape halfway
-        const n = s.end - s.start + 1;
-        if (n >= 6 && s.start + Math.floor(n / 2) <= to) { const alt = (SHAPES[s.role] || SHAPES.other).find(k => k !== kind) || 'windows', mp = s.start + Math.floor(n / 2);
-          const g = { name: `${s.name} ${SHAPE_NAME[alt] || alt}`, at: (mp - 1) * per, travel: Math.min(per / 2, 4), kind: alt }; formations.push(g); formAt[mp] = g; }
+        // more changes inside a section as the level goes up: Beginner halfway through a long section,
+        // Intermediate every 3 8-counts, Advanced every 2 (with shorter travels)
+        const n = s.end - s.start + 1, step = level >= 3 ? 2 : level === 2 ? 3 : 0, own = SHAPES[s.role] || SHAPES.other;
+        const cyc = [kind].concat(own.filter(k => k !== kind), ['windows', 'lines2', 'diagonal', 'arc', 'circle', 'v', 'inv', 'line'].filter(k => k !== kind && !own.includes(k)))
+          .filter(k => k !== 'diamond' || [4, 8, 9].includes(input.dancers));
+        const mids = step && n > step ? [] : n >= 6 ? [s.start + Math.floor(n / 2)] : [];
+        if (step) for (let mp = s.start + step; mp <= s.end - 1; mp += step) mids.push(mp);
+        mids.forEach((mp, j) => { if (mp > to) return; const alt = cyc[(j + 1) % cyc.length] || 'windows';
+          const g = { name: `${s.name} ${SHAPE_NAME[alt] || alt}`, at: (mp - 1) * per, travel: level >= 3 ? Math.min(per / 4, 2) : Math.min(per / 2, 4), kind: alt }; formations.push(g); formAt[mp] = g; });
       });
     }
 
@@ -253,8 +269,8 @@
           mv.push({ n: 'Hit', s: t, l: 1 }); if (t + 1 < per) mv.push({ n: 'Hold', s: t + 1, l: per - t - 1 });
           pre = 'Final pose:'; dev = 'Final pose';
         } else if (lastOfSec && n > 1 || nextForm) {
-          // the last 8-count of a section: half the motif, then travel into the next formation and accent the last count
-          const h = Math.floor(per / 2); mv = mot.A.filter(m => m.s + m.l <= h).map(m => ({ ...m }));
+          // the last 8-count of a section: half the motif (more when the travel is short), then travel into the next formation and accent the last count
+          const h = nextForm ? Math.max(Math.floor(per / 2), per - 1 - nextForm.travel) : Math.floor(per / 2); mv = mot.A.filter(m => m.s + m.l <= h).map(m => ({ ...m }));
           let t = mv.length ? mv[mv.length - 1].s + mv[mv.length - 1].l : 0;
           const mover = E(s, p) >= 2.3 ? 'Run' : 'Walk';
           if (per - 1 - t >= 1) { mv.push({ n: mover, s: t, l: per - 1 - t }); t = per - 1; }
@@ -268,6 +284,28 @@
           else if (c === 1) { mv = mot.A; pre = 'Repeat on the left:'; dev = 'Other side (mirroring)'; }
           else if (c === 2) { mv = mot.B.mv; pre = mot.B.pre; dev = mot.B.why; }
           else { mv = mot.B.mv; pre = s.role === 'bridge' ? 'In canon by rows:' : 'Repeat on the left:'; dev = s.role === 'bridge' ? 'Canon by rows' : 'Other side (mirroring)'; }
+          // groups with their own moves: contrast (different moves at once) and, at Advanced, call and response
+          const canSplit = nG > 1 && !s.final && s.role !== 'intro' && s.role !== 'outro' && per >= 4;
+          const callHere = canSplit && level >= 3 && s.role !== 'bridge' && ((c === 2 && first.i % 2 === 1) || (k > 0 && (c === 3 || c === 0)));   // Advanced: every other section answers in call and response
+          if (canSplit && c === 2 && s.role !== 'bridge' && !callHere) {
+            const rr = rng(seed ^ hash('split' + s.key)), lo = levelChange(mot.A, rr, style, pool), em = embellish(mot.A, rr, pool, level);
+            // each group a different version of the motif
+            const opts = [{ mv: mot.B.mv, pre: mot.B.pre }, lo && { mv: lo, pre: 'Go low:' }, em && { mv: em, pre: 'Add a turn:' }, mot.A.length > 2 && { mv: retrograde(mot.A), pre: 'Same steps backwards:' },
+              { mv: augment(mot.A, per), pre: 'Half time:' }, { mv: mot.A, pre: '' }].filter(Boolean), parts = [];
+            opts.forEach(x => { if (parts.length < nG && !parts.some(y => text(y.mv) === text(x.mv))) parts.push(x); });
+            while (parts.length < nG) parts.push(opts[parts.length % opts.length]);
+            const t = gText(parts); notes[p] = t; rows.push({ p, section: s.name, role: s.role, text: t, why: 'Groups do different moves at once (contrast)', device: 'split' }); continue;
+          }
+          if (callHere) {
+            const h = Math.floor(per / 2), firstHalf = mot.A.filter(m => m.s + m.l <= h).map(m => ({ ...m }));
+            const e0 = firstHalf.length ? firstHalf[firstHalf.length - 1].s + firstHalf[firstHalf.length - 1].l : 0;
+            const callMv = firstHalf.concat(e0 < per - 1 ? [{ n: 'Hold', s: e0, l: per - 1 - e0 }] : [], [{ n: 'Hit', s: per - 1, l: 1 }]);
+            const answerMv = [{ n: 'Hold', s: 0, l: h }].concat(firstHalf.filter(m => m.s + h + m.l <= per - 1).map(m => ({ ...m, s: m.s + h })), [{ n: 'Hit', s: per - 1, l: 1 }]);
+            const fill = answerMv.slice(1, -1), end = fill.length ? fill[fill.length - 1].s + fill[fill.length - 1].l : h;
+            if (end < per - 1) answerMv.splice(answerMv.length - 1, 0, { n: 'Hold', s: end, l: per - 1 - end });
+            const t = gText(groups.map((_, g) => ({ mv: g % 2 ? answerMv : callMv }))); notes[p] = t;
+            rows.push({ p, section: s.name, role: s.role, text: t, why: 'Call and response: one group moves while the other holds', device: 'call' }); continue;
+          }
         }
         let lead = pre ? tr(pre) + ' ' : '';
         if (s.final && dev !== 'Final pose') { const big = embellish(mv, rng(seed ^ hash('big' + p)), pool, Math.max(2, level)); if (big) mv = big; lead = tr('Bigger:') + ' ' + lead; }

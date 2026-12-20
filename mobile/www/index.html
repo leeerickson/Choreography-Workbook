@@ -696,10 +696,9 @@ if (window.SMotion) SMotion.toggle(cv3, () => { needDraw = true; });   // "Moves
 /* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
 function motionFigure(t){
   if (!window.SMotion) return null;
-  let pose = null;
-  if (SMotion.on && cur && beatLen() > 0) { const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1;
-    pose = SMotion.at(cur.notes, ph, bf < 0 ? 0 : bf - (ph - 1) * cur.phrase, cur.phrase); }
-  const fig = SMotion.figure(pose || SMotion.BASE); return () => fig;   // standing still when no move is on
+  if (!(SMotion.on && cur && beatLen() > 0)) { const still = SMotion.figure(SMotion.BASE); return () => still; }   // standing still
+  const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1, w = bf < 0 ? 0 : bf - (ph - 1) * cur.phrase;
+  return d => SMotion.figure(SMotion.at(cur.notes, ph, w, cur.phrase, d.name) || SMotion.BASE);   // each dancer their own group's moves
 }
 const geo = () => SC.geom(stg(), UI.view === '3d' ? 'aud' : UI.view);
 function renderStatic(){
@@ -1462,6 +1461,11 @@ async function songBuffer(){ if (cur.audio && cur.audio.demo) return buildDemo()
 
 let autoState = null;
 // how loud each 8-count is, as a rank from 0 (quietest) to 1 (loudest), from the waveform
+// dancer names, the front of the stage first (from the first formation), so "Choreograph for me" can split front and back groups
+function frontFirst(){
+  const pos = (SC.stateAt(cur, 0) || {}).pos || {};
+  return cur.dancers.map((d, i) => ({n:d.name, y:pos[d.id] ? pos[d.id][1] : 99, x:pos[d.id] ? pos[d.id][0] : 0, i})).sort((a, b) => a.y - b.y || a.x - b.x || a.i - b.i).map(o => o.n);
+}
 function phraseEnergy(){
   const pk = cur.peaks, total = totalPhrases(), d = dur(); if (!pk || !pk.length || !(d > 0)) return null;
   const N = pk.length, raw = [];
@@ -1688,7 +1692,7 @@ const SHEETS = {
       const A = autoState, styles = SChoreo.STYLES.concat(['Other']);
       const range = A.scope === 'all' ? [1, total] : A.scope === 'here' ? [A.here, A.here] : (i => [cur.sections[i].start, Math.min(total, sectionEnd(i))])(+A.scope.slice(1) || 0);
       const hasForms = (a, b) => cur.formations.some(f => { const p = Math.floor(f.at/cur.phrase)+1; return p >= a && p <= b; });
-      const P = A.plan = SChoreo.plan({sections:cur.sections, total, per:cur.phrase, bpm:cur.bpm, style:A.style, notes:cur.notes, energy:phraseEnergy(), dancers:cur.dancers.length, hasForms},
+      const P = A.plan = SChoreo.plan({sections:cur.sections, total, per:cur.phrase, bpm:cur.bpm, style:A.style, notes:cur.notes, energy:phraseEnergy(), dancers:cur.dancers.length, names:frontFirst(), hasForms},
         {from:range[0], to:range[1], level:A.level, keep:A.keep, forms:A.forms && cur.dancers.length >= 2, seed:A.seed});
       const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
       const tape = name => `var(${TAPES[Math.max(0, cur.sections.findIndex(s => s.name === name)) % 6]})`;
@@ -1698,12 +1702,14 @@ const SHEETS = {
         rows.forEach(r => { list += `<div class="auto-row${r.kept ? ' kept' : ''}" style="--tape:${tape(r.section)}"><span class="auto-where">${esc(phraseLabel(r.p))}</span><span class="auto-txt" data-noi18n>${esc(r.text)}</span><span class="auto-why">${r.kept ? 'Your note, kept' : esc(r.why)}</span></div>`; }); });
       const fresh = P.rows.filter(r => !r.kept).length;
       return `<p class="muted" style="margin:0 0 12px">The app writes steps that fit this song: the same steps every chorus, phrases mirrored and then varied, bigger moves where the music is louder, and a held final pose. Every move shows in the 3D view.</p>
+        <p class="muted" style="margin:0 0 12px">Above Beginner, groups of dancers (front and back) sometimes dance their own moves, and each level up changes formation more often.</p>
         <div class="sfield"><span class="label">Fill</span>${sel('aScope', [['all', 'The whole song']].concat(cur.sections.filter(s => s.start <= total).map((s, i) => ['s' + i, `${s.name} (${word()}s ${s.start}–${Math.min(total, sectionEnd(i))})`]), [['here', `This ${word()} (${phraseLabel(A.here)})`]]), A.scope)}</div>
         <div class="srow"><div class="sfield" style="flex:1"><span class="label">Style</span>${sel('aStyle', styles.map(k => [k, k]), styles.includes(A.style) ? A.style : 'Other')}</div>
           <div class="sfield" style="flex:1"><span class="label">Level</span>${sel('aLevel', [[1, 'Beginner'], [2, 'Intermediate'], [3, 'Advanced']], A.level)}</div></div>
         <label class="row" style="gap:8px; margin-bottom:6px"><input type="checkbox" id="aKeep" ${A.keep ? 'checked' : ''}> Keep notes I've written</label>
         <label class="row" style="gap:8px; margin-bottom:12px"><input type="checkbox" id="aForms" ${A.forms && cur.dancers.length >= 2 ? 'checked' : ''} ${cur.dancers.length >= 2 ? '' : 'disabled'}> Plan formations too${cur.dancers.length >= 2 ? '' : ' <span class="muted">(add dancers first)</span>'}</label>
         <div class="srow" style="margin-bottom:8px"><button class="btn primary" id="aUse" data-icon="check" type="button" style="flex:1" ${fresh || P.formations.length ? '' : 'disabled'}>Use these</button><button class="btn" id="aAgain" data-icon="shuffle" type="button">Try another</button></div>
+        <button class="btn" id="aClear" data-icon="eraser" type="button" style="width:100%; margin-bottom:8px">Clear all choreo</button>
         ${fresh || P.formations.length ? '' : `<p class="muted">Every ${word()} there already has a note. Untick "Keep notes I've written" to replace them.</p>`}
         ${P.formations.length ? `<p class="muted" style="margin:4px 0">Formations: ${P.formations.map(f => `<span data-noi18n>${esc(f.name)}</span> on ${esc(shortBeat(f.at))}`).join(' · ')}</p>` : ''}
         <div class="auto-list">${list}</div>`;
@@ -1716,6 +1722,14 @@ const SHEETS = {
       on(r, '#aKeep', 'change', e => { A.keep = e.target.checked; redo(); });
       on(r, '#aForms', 'change', e => { A.forms = e.target.checked; redo(); });
       on(r, '#aAgain', 'click', () => { A.seed = (A.seed * 1103515245 + 12345 + Date.now()) >>> 0; redo(); });
+      // every 8-count note and every formation after the first (the dancers keep their starting spots); Undo brings it back
+      on(r, '#aClear', 'click', () => {
+        const n = Object.values(cur.notes).filter(v => v && String(v).trim()).length, m = Math.max(0, cur.formations.length - 1);
+        if (!n && !m){ toast('There is no choreo to clear.'); return; }
+        change(() => { cur.notes = {}; cur.formations.sort((a, b) => a.at - b.at); cur.formations = cur.formations.slice(0, 1); });
+        $('eSheet').hidden = true; sheetName = null; autoState = null; refreshEditUI();
+        toast(`Cleared ${n} ${word()} note${n === 1 ? '' : 's'}${m ? ` and ${m} formation${m === 1 ? '' : 's'}` : ''}. Undo brings them back.`);
+      });
       on(r, '#aUse', 'click', () => {
         const P = A.plan; let n = 0, m = 0;
         change(() => {

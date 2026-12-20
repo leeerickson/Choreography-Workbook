@@ -647,6 +647,11 @@
   "A phrase sized to how loud the music is here, repeated on the other side, then varied.": "Una frase a la medida de la música en este punto, repetida al otro lado y luego variada.",
   "Motif": "Motivo", "Other side (mirroring)": "Al otro lado (espejo)", "Backwards (retrograde)": "Al revés (retrógrado)", "Half time (augmentation)": "A medio tiempo (aumentación)",
   "Level change": "Cambio de nivel", "Add a turn or jump (embellishment)": "Añade un giro o salto (adorno)", "Canon by rows": "Canon por filas", "Opening pose": "Pose inicial",
-  "Final pose": "Pose final", "Transition": "Transición", "Build (diminution)": "Subida (disminución)", "Travel into the {}": "Desplázate a {}", "Same as {}": "Igual que {}"
+  "Final pose": "Pose final", "Transition": "Transición", "Build (diminution)": "Subida (disminución)", "Travel into the {}": "Desplázate a {}", "Same as {}": "Igual que {}",
+  "Above Beginner, groups of dancers (front and back) sometimes dance their own moves, and each level up changes formation more often.": "Por encima de Principiante, grupos de bailarines (delante y detrás) a veces bailan sus propios pasos, y cada nivel más cambia de formación más a menudo.",
+  "Clear all choreo": "Borrar toda la coreografía", "There is no choreo to clear.": "No hay coreografía que borrar.",
+  "Clear every 8-count note and every formation after the first (Undo brings them back)": "Borra cada nota de 8 tiempos y cada formación después de la primera (Deshacer las recupera)",
+  "Groups do different moves at once (contrast)": "Los grupos hacen pasos distintos a la vez (contraste)",
+  "Call and response: one group moves while the other holds": "Pregunta y respuesta: un grupo se mueve mientras el otro espera"
   };
 })(typeof window !== 'undefined' ? window : globalThis);

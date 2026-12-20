@@ -14,12 +14,13 @@ const { SChoreo, SMotion } = globalThis;
   Object.entries(SChoreo.POOLS).forEach(([k, v]) => v.concat(SChoreo.COMMON).forEach(m => { if (!names.has(m.n)) bad.push(`${k}: ${m.n}`); }));
   ok(!bad.length, 'every move the app can write is one the 3D view acts out' + (bad.length ? ': ' + bad.join(', ') : ''));
   const secs = [{ name: 'Intro', start: 1 }, { name: 'Verse', start: 2 }, { name: 'Chorus', start: 6 }, { name: 'Verse 2', start: 10 }, { name: 'Chorus 2', start: 14 }, { name: 'Bridge', start: 18 }, { name: 'Final chorus', start: 20 }];
+  const SIX = ['Maya', 'Ava', 'Zoe', 'Lily', 'Sofia', 'Nora'];
   for (const style of ['Jazz', 'Hip-hop', 'Ballet', 'Tap', 'Contemporary', 'Musical theatre', 'Ballroom', 'Other']) for (const level of [1, 2, 3]) for (const per of [8, 6, 4]) {
-    const P = SChoreo.plan({ sections: secs, total: 24, per, bpm: 120, style, notes: {}, energy: null, dancers: 6 }, { level, forms: true, seed: 11 });
-    const full = P.rows.every(r => { const pl = SMotion.plan(r.text, per); return pl.length && pl.reduce((a, m) => a + m.len, 0) === per; });
+    const P = SChoreo.plan({ sections: secs, total: 24, per, bpm: 120, style, notes: {}, energy: null, dancers: 6, names: SIX }, { level, forms: true, seed: 11 });
+    const full = P.rows.every(r => SIX.every(nm => { const pl = SMotion.plan(SMotion.forDancer(r.text, nm), per); return pl.length && pl.reduce((a, m) => a + m.len, 0) === per; }));
     if (!full) { ok(false, `${style} level ${level}, ${per}-counts: every note fills its counts with moves`); break; }
   }
-  ok(true, 'all styles, levels and 4/6/8-count phrases fill every count with moves the 3D view knows');
+  ok(true, 'all styles, levels and 4/6/8-count phrases fill every count with moves the 3D view knows, for every dancer');
   const P = SChoreo.plan({ sections: secs, total: 24, per: 8, bpm: 120, style: 'Jazz', notes: {}, energy: null, dancers: 6 }, { level: 2, forms: true, seed: 5 });
   ok(P.notes[6] === P.notes[14] && P.notes[7] === P.notes[15], 'the second chorus has the same steps as the first (music visualisation)');
   ok(/^Bigger:/.test(P.notes[20]), 'the last chorus is the same steps made bigger');
@@ -30,6 +31,19 @@ const { SChoreo, SMotion } = globalThis;
   ok(mine.notes[14] === 'My chorus step 1' && mine.notes[15] === 'My chorus step 2' && !mine.notes[6], 'with your notes kept, a later chorus copies the chorus you wrote');
   const seg = SChoreo.plan({ sections: secs, total: 24, per: 8, style: 'Jazz', notes: {} }, { from: 14, to: 17, level: 2, seed: 5 });
   ok(Object.keys(seg.notes).length === 4 && seg.notes[14] === P.notes[14], 'filling one section writes only that section, the same as the whole-song plan');
+
+  // groups: everyone together at Beginner; above it some 8-counts give groups their own moves
+  const byLevel = [1, 2, 3].map(level => SChoreo.plan({ sections: secs, total: 24, per: 8, bpm: 120, style: 'Jazz', notes: {}, energy: null, dancers: 6, names: SIX }, { level, forms: true, seed: 5 }));
+  ok(!Object.values(byLevel[0].notes).some(t => /Group/.test(t)), 'Beginner: all dancers dance the same steps');
+  const split2 = byLevel[1].rows.filter(r => r.device === 'split'), call3 = byLevel[2].rows.filter(r => r.device === 'call');
+  ok(split2.length >= 2 && /^Group A \(Maya, Ava, Zoe\): .+ Group B \(Lily, Sofia, Nora\): /.test(split2[0].text), `Intermediate: some 8-counts split front and back groups (${split2.length}): ${split2[0] && split2[0].text}`);
+  ok(split2.every(r => SMotion.forDancer(r.text, 'Maya') !== SMotion.forDancer(r.text, 'Nora')), 'the groups get different moves');
+  ok(call3.length >= 1 && byLevel[2].rows.some(r => /Group C/.test(r.text)), `Advanced: call and response, and three groups for six dancers (${call3.length})`);
+  const nf = byLevel.map(P => P.formations.length);
+  ok(nf[0] < nf[1] && nf[1] < nf[2], `more formations as the level goes up (${nf.join(', ')})`);
+  const gnote = { 1: 'Group A (Maya): Pirouette 1-2, Hold 3-8. Group B (Lily): Lunge 1-2, Hold 3-8.' };
+  const pm = SMotion.at(gnote, 1, 1.6, 8, 'Maya'), pl = SMotion.at(gnote, 1, 1.6, 8, 'Lily');
+  ok(Math.abs(pm.spin) > 30 && Math.abs(pl.spin) < 1, `in 3D each dancer does their own group's moves (Maya spins ${Math.round(pm.spin)}, Lily ${Math.round(pl.spin)})`);
 
   // in the app
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'workbook-auto-')), shots = process.env.SHOTS;
@@ -56,6 +70,10 @@ const { SChoreo, SMotion } = globalThis;
     ok(await win.evaluate(() => Object.values(wbCur.notes).every(t => SMotion.plan(t, 8).length > 0)), 'the 3D view acts out every new note');
     await win.click('#undoBtn'); await win.waitForTimeout(500);
     ok(await win.evaluate(() => JSON.stringify(wbCur.notes)) === before, 'Undo puts your notes back');
+    await win.click('#clearChoreoBtn'); await win.waitForTimeout(500);
+    ok(await win.evaluate(() => Object.keys(wbCur.notes).length === 0 && wbCur.formations.length <= 1), 'Clear all choreo empties the notes and keeps only the first formation');
+    await win.click('#undoBtn'); await win.waitForTimeout(500);
+    ok(await win.evaluate(() => JSON.stringify(wbCur.notes)) === before, 'Undo brings the cleared choreo back');
 
     // a real song with no notes or formations: formations get planned too
     const song = process.env.SONG || '/mnt/project-files/JrTeenLargeGroup_FunkyTown.mp3';
@@ -70,6 +88,8 @@ const { SChoreo, SMotion } = globalThis;
       await win.click('#autoBtn'); await win.waitForSelector('#autoOut .auto-row');
       const secs = await win.evaluate(() => wbCur.sections.map(s => s.name).join(', '));
       ok(await win.$eval('#autoScope', s => s.value) === 'all', `a song with no notes offers the whole song (sections: ${secs})`);
+      await win.selectOption('#autoLevel', '3'); await win.waitForTimeout(400);   // Advanced: groups and more formations
+      ok(await win.$$eval('#autoOut .auto-txt', x => x.some(e => /^Group A \(/.test(e.textContent))), 'Advanced on a real song gives some 8-counts to groups');
       if (shots) { await win.$eval('#autoBox', e => e.closest('.panel').scrollIntoView({ block: 'start' })); await win.$eval('#autoOut .auto-list', e => { e.scrollTop = e.querySelector('.auto-row:nth-of-type(6)') ? 380 : 0; }); await win.waitForTimeout(200); await win.screenshot({ path: path.join(shots, 'choreograph-real-song.png') }); }
       await win.click('#autoUse'); await win.waitForTimeout(800);
       const r = await win.evaluate(() => ({ n: Object.keys(wbCur.notes).length, total: document.querySelectorAll('#grid .chip').length, f: wbCur.formations.length, secs: wbCur.sections.length }));
