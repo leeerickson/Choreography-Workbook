@@ -228,7 +228,29 @@
     return b;
   }
   const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
-  function at(notes, phrase, within, per, name) {
+  // arms in the style of the dance (3D try-out, easy to drop): ballet arms stay rounded, jazz arms reach long and straight,
+  // hip-hop arms stay bent and loose and the body sits a little lower
+  let danceStyle = '';
+  function setDanceStyle(s) { s = String(s || '').toLowerCase(); danceStyle = /ballet|lyrical/.test(s) ? 'ballet' : /hip|street|break/.test(s) ? 'hiphop' : /jazz|musical|tap|contemp/.test(s) ? 'jazz' : ''; }
+  function armStyle(p) {
+    if (!p || !danceStyle) return p; p = { ...p };
+    const arm = a => { a = a.slice();
+      if (danceStyle === 'ballet') { a[2] = Math.max(a[2], 22); a[0] += 4; }
+      else if (danceStyle === 'jazz') { if (a[1] > 55 || a[0] > 55) a[2] = Math.min(a[2], 6); }
+      else if (danceStyle === 'hiphop') { a[2] = Math.max(a[2], 38); a[1] *= 0.85; }
+      return a; };
+    p.la = arm(p.la); p.ra = arm(p.ra);
+    if (danceStyle === 'hiphop') { p.lh = p.lh.slice(); p.rh = p.rh.slice(); p.lh[2] = Math.max(p.lh[2], 14); p.rh[2] = Math.max(p.rh[2], 14); p.lh[0] = Math.max(p.lh[0], 7); p.rh[0] = Math.max(p.rh[0], 7); p.lean += 4; }
+    return p;
+  }
+  function at(notes, phrase, within, per, name) { return armStyle(atRaw(notes, phrase, within, per, name)); }
+  // the move a dancer is doing at that moment ('' between moves), for the names shown over the dancers
+  function nameAt(notes, phrase, within, per, name) {
+    per = per || 8; if (!notes || notes[phrase] == null) return '';
+    const P = plan(name == null ? notes[phrase] : forDancer(notes[phrase], name), per), it = P.find(x => within >= x.start && within < x.start + x.len);
+    if (!it) return ''; const n = it.name; return (root.SMoves && root.SI18N && root.SI18N.lang === 'es' && root.SMoves.ES && root.SMoves.ES[n]) || n;
+  }
+  function atRaw(notes, phrase, within, per, name) {
     per = per || 8; if (!notes || !uses(notes)) return null;
     const N = p => name == null || notes[p] == null ? notes[p] : forDancer(notes[p], name);
     const P = plan(N(phrase), per), nextP = plan(N(phrase + 1), per);
@@ -242,15 +264,15 @@
         const gap = it.start - Math.max(lastEnd, 0), into = within - Math.max(lastEnd, 0), to = startPose(it) || full({});
         if (lastPose && gap <= 1.01) return mix(lastPose, to, smooth(into / gap));
         const idle = groove(within, 1);
-        if (lastPose && into < 0.75) return mix(lastPose, idle, smooth(into / 0.75));
-        const left = it.start - within; return left < 0.6 ? mix(idle, to, smooth(1 - left / 0.6)) : idle;
+        if (lastPose && into < 0.9) return mix(lastPose, idle, smooth(into / 0.9));
+        const left = it.start - within; return left < 0.8 ? mix(idle, to, smooth(1 - left / 0.8)) : idle;
       }
       if (within < it.start + it.len) {
         if (mv.freeze) return lastPose || groove(within, 1);
         const reps = mv.keys && cyclic(it.name) && it.len >= mv.len * 2 ? Math.round(it.len / mv.len) : 1, span = it.len / reps, into = (within - it.start) % span;
         let p = poseOf(it.name, into * (mv.len / span), it.mirror);
         // blend out of what came before over the first part of the move
-        const from = lastEnd >= it.start - 0.01 ? lastPose : null, win = Math.min(0.5, it.len * 0.4), k = (within - it.start) / win;
+        const from = lastEnd >= it.start - 0.01 ? lastPose : null, win = Math.min(0.75, it.len * 0.5), k = (within - it.start) / win;
         if (from && k < 1) { if (MOVES[it.name].keys && Math.abs(p.spin) < 1) from.spin = from.spin % 360; p = mix(from, p, smooth(k)); }
         return p;
       }
@@ -317,8 +339,8 @@
     c.fill(); if (o.line) { c.strokeStyle = o.line; c.lineWidth = o.lw; c.stroke(); }
   }
   // looks: costume (skin, hair in a bun, leotard in the dancer's colour, tights, shoes), mannequin, toon, silhouette, stick
-  const STYLES = ['costume', 'mannequin', 'toon', 'silhouette', 'stick'];
-  const SKINS = ['#f1c7a5', '#d9a27a', '#b07650', '#7a4b2e', '#e8b896', '#c68a62'], HAIRS = ['#2b1a12', '#5a3a22', '#141010', '#a8743d', '#3a2416', '#6b4226'];
+  const STYLES = ['costume', 'mannequin', 'toon', 'silhouette', 'stick'], OUTFITS = ['leotard', 'tutu', 'jazz', 'hiphop'];
+  const SKINS = ['#f1c7a5', '#d9a27a', '#b07650', '#7a4b2e', '#e8b896', '#c68a62'], HAIRS = ['#2b1a12', '#5a3a22', '#141010', '#a8743d', '#3a2416', '#6b4226', '#d9b36a', '#9a3d1e'];
   const pick = (id, n) => { let h = 7; String(id == null ? '' : id).split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) | 0; }); return Math.abs(h) % n; };
   // a: {d, q:[x, y] on stage, deg facing, pr(x, h, y) → screen, px (pixels per foot here), cam:{C}}; returns the head [x, y, r]
   function figure(pose, look) {
@@ -328,10 +350,15 @@
       const turnTo = ((a.deg - p.face) % 360 + 540) % 360 - 180, r = (a.deg - p.spin - p.fw * turnTo) * D2R, F = [Math.sin(r), -Math.cos(r)], L = [-F[1], F[0]];
       const bx = a.q[0] + p.dx * L0[0], by = a.q[1] + p.dx * L0[1];
       const W = v => [bx + v[0] * L[0] + v[2] * F[0], v[1], by + v[0] * L[1] + v[2] * F[1]], P = v => { const w = W(v); return a.pr(w[0], w[1], w[2]); };
-      const sk = skeleton(p), skin = SKINS[pick(a.d.id, SKINS.length)], hairC = HAIRS[pick(a.d.id + 'h', HAIRS.length)];
+      const lk = a.d.look || {}, sk = skeleton(p), skin = lk.skin || SKINS[pick(a.d.id, SKINS.length)], hairC = lk.hair || HAIRS[pick(a.d.id + 'h', HAIRS.length)];
+      // the outfit (per dancer, or from the dance style): leotard and tights, tutu, jazz pants, or hip-hop hoodie and baggy pants
+      const outfit = st !== 'costume' ? '' : OUTFITS.includes(lk.outfit) ? lk.outfit : danceStyle === 'hiphop' ? 'hiphop' : danceStyle === 'jazz' ? 'jazz' : danceStyle === 'ballet' ? 'tutu' : 'leotard';
       const flat = st === 'silhouette' || st === 'toon', line = st === 'toon' ? ink : null, lw = Math.max(1, px * 0.06), o = { flat, line, lw };
-      const base = st === 'silhouette' ? ink : col, legC = st === 'costume' ? shade(col, -0.45) : base, armC = st === 'costume' ? skin : base;
-      const shoe = st === 'costume' ? '#f3c4c4' : st === 'silhouette' ? ink : st === 'stick' ? col : shade(legC, -0.15);
+      const base = st === 'silhouette' ? ink : col, armC = st === 'costume' ? skin : base;
+      const legC = outfit === 'jazz' ? '#1c1c26' : outfit === 'hiphop' ? '#4a5b7c' : st === 'costume' ? shade(col, -0.45) : base;
+      const shoe = outfit === 'jazz' ? '#0e0e14' : outfit === 'hiphop' ? '#f2f2f2' : st === 'costume' ? '#f3c4c4' : st === 'silhouette' ? ink : st === 'stick' ? col : shade(legC, -0.15);
+      const legW = outfit === 'hiphop' ? [0.36, 0.3, 0.28, 0.25] : outfit === 'jazz' ? [0.31, 0.21, 0.2, 0.17] : [0.3, 0.19, 0.19, 0.11];
+      const sleeve = outfit === 'hiphop' ? col : armC, shoeW = outfit === 'hiphop' ? [0.15, 0.12] : [0.11, 0.075];
       // shadow on the floor, smaller in the air
       const fl = P([0, 0, 0]), sh = 1 / (1 + sk.air * 0.6); c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(fl[0], fl[1], 0.9 * px * sh, 0.28 * px * sh, 0, 0, Math.PI * 2); c.fill();
       const items = [], push = (z, fn) => items.push({ z, fn });
@@ -339,8 +366,14 @@
         if (st === 'stick') { c.strokeStyle = cc; c.lineCap = 'round'; c.lineWidth = (ra + rb) * px; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); return; }
         limb(c, A, B, ra * px, rb * px, cc, o);
         if (st === 'mannequin') { c.fillStyle = shade(cc, -0.2); c.beginPath(); c.arc(A[0], A[1], ra * px * 0.8, 0, Math.PI * 2); c.fill(); } }); };
-      ['l', 'r'].forEach(k => { const g = sk.legs[k]; seg(g.hj, g.k, 0.3, 0.19, legC); seg(g.k, g.an, 0.19, 0.11, legC); seg(g.heel, g.toe, 0.11, 0.075, shoe, -0.01); });
-      ['l', 'r'].forEach(k => { const m = sk.arms[k]; seg(m.sh, m.e, 0.16, 0.12, armC); seg(m.e, m.w, 0.12, 0.08, armC); seg(m.w, m.h, 0.09, 0.065, armC); });
+      ['l', 'r'].forEach(k => { const g = sk.legs[k]; seg(g.hj, g.k, legW[0], legW[1], legC); seg(g.k, g.an, legW[2], legW[3], legC); seg(g.heel, g.toe, shoeW[0], shoeW[1], shoe, -0.01); });
+      ['l', 'r'].forEach(k => { const m = sk.arms[k]; seg(m.sh, m.e, outfit === 'hiphop' ? 0.2 : 0.16, outfit === 'hiphop' ? 0.16 : 0.12, sleeve); seg(m.e, m.w, outfit === 'hiphop' ? 0.15 : 0.12, outfit === 'hiphop' ? 0.12 : 0.08, sleeve); seg(m.w, m.h, 0.09, 0.065, armC); });
+      if (outfit === 'tutu') {   // a flat tutu round the hips, seen in perspective
+        const ring = []; for (let i = 0; i < 18; i++) { const t = i / 18 * Math.PI * 2; ring.push(add(add(sk.hip, mul(sk.up, -0.12)), add(mul(sk.side, Math.cos(t) * 0.95), mul(rx([0, 0, 1], p.lean), Math.sin(t) * 0.95)))); }
+        const Rg = ring.map(P), hz = P(sk.hip)[2];
+        push(hz - 0.02, () => { c.beginPath(); Rg.forEach((v, i) => i ? c.lineTo(v[0], v[1]) : c.moveTo(v[0], v[1])); c.closePath(); c.fillStyle = shade(col, 0.45); c.globalAlpha *= 0.88; c.fill(); c.globalAlpha /= 0.88;
+          c.strokeStyle = shade(col, 0.7); c.lineWidth = Math.max(1, px * 0.05); c.stroke(); });
+      }
       // the torso: shoulders, chest, waist and hips as one smooth shape
       const T = (b, x, y) => add(add(b, mul(sk.side, x)), mul(sk.up, y));
       const tor = [T(sk.neck, 0.48, -0.2), T(sk.chest, 0.42, 0), T(sk.waist, 0.3, 0), T(sk.hip, 0.4, 0), T(sk.hip, 0.36, -0.25), T(sk.hip, -0.36, -0.25), T(sk.hip, -0.4, 0), T(sk.waist, -0.3, 0), T(sk.chest, -0.42, 0), T(sk.neck, -0.48, -0.2)];
@@ -396,5 +429,5 @@
     new MutationObserver(sync).observe(cv, { attributes: true, attributeFilter: ['style'] });
     cv.__mo = b; return b;
   }
-  root.SMotion = { BASE, MOVES, NAMES, STYLES, plan, at, forDancer, poseOf, figure, skeleton, toggle, setOn, setStyle, get on() { return on; }, get style() { return style; } };
+  root.SMotion = { BASE, MOVES, NAMES, STYLES, OUTFITS, SKINS, HAIRS, plan, at, nameAt, forDancer, setDanceStyle, poseOf, figure, skeleton, toggle, setOn, setStyle, get on() { return on; }, get style() { return style; } };
 })(typeof window !== 'undefined' ? window : globalThis);

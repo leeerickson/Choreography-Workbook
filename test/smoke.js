@@ -148,6 +148,29 @@ const AdmZip = require('adm-zip');
   ok(await win.evaluate(() => !SMotion.on && localStorage.getItem('motion3d') === 'off'), 'the Moves in 3D button turns moves off');
   await win.click('#tab-forms .mo-btn');
   ok(await win.evaluate(() => SMotion.on), 'and back on');
+  // 3D options (try-outs): every view, camera and switch draws without errors
+  ok(await win.isVisible('#tab-forms .v3-btn'), 'a 3D options button shows on the 3D view');
+  await win.click('#tab-forms .v3-btn'); await win.waitForSelector('#tab-forms .v3-panel:not([hidden])');
+  for (const sel of ['[data-k="view"] [data-v="mirror"]', '[data-k="view"] [data-v="back"]', '[data-k="view"] [data-v="front"]', '[data-k="preset"] [data-v="top"]', '[data-k="preset"] [data-v="wings"]', '[data-k="preset"] [data-v="follow"]', '[data-k="preset"] [data-v="aud"]']) {
+    await win.click('#tab-forms .v3-panel ' + sel); await win.waitForTimeout(150); }
+  for (const k of ['counts', 'trails', 'warn', 'fancy']) { await win.click(`#tab-forms .v3-panel input[data-k="${k}"]`); await win.waitForTimeout(120); await win.click(`#tab-forms .v3-panel input[data-k="${k}"]`); }
+  const v3 = await win.evaluate(() => JSON.parse(localStorage.getItem('view3d')));
+  const lit2 = await win.$eval('#tab-forms canvas.stage3d', c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i+1] + d[i+2] > 60) n++; return n; });
+  ok(v3 && v3.preset === 'aud' && !v3.mirror && !v3.back && v3.counts && v3.fancy && lit2 > 50, 'mirror, from behind, overhead, wings, follow and the show switches all draw and are remembered');
+  await win.click('#tab-forms .v3-panel [data-a="slow"]'); await win.waitForTimeout(200);
+  ok(await win.evaluate(() => wbAud.playbackRate === 0.5) && (await win.textContent('#speedBadge')).includes('50%'), 'Slow loop plays this 8-count at half speed');
+  await win.evaluate(() => document.getElementById('repGo').click());   // clear the loop
+  await win.evaluate(() => { const r = document.querySelector('input[name="speed"][value="1"]'); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); } });
+  await win.click('#tab-forms .v3-btn'); await win.waitForTimeout(100);
+  await win.click('#tab-forms .v3-btn'); await win.click('#tab-forms .v3-panel [data-a="video"]'); await win.waitForTimeout(300);
+  ok(await win.isVisible('#vMake') && await win.$eval('#vView', s => s.value) === '3d', 'Save 3D video opens the video maker set to 3D');
+  await win.click('[data-tab="forms"]'); await win.waitForTimeout(200);
+  // a dancer's 3D look
+  await win.click('#dlist .drow .dot'); await win.waitForTimeout(200); if (!(await win.isVisible('.look3d'))) { await win.click('#dlist .drow .dot'); } await win.waitForSelector('.look3d');
+  await win.selectOption('.look3d select[data-look="outfit"]', 'tutu'); await win.waitForTimeout(150);
+  await win.click('.look3d [data-look="hair"] button:nth-child(7)'); await win.waitForTimeout(150);
+  ok(await win.evaluate(() => wbCur.dancers[0].look && wbCur.dancers[0].look.outfit === 'tutu' && /^#/.test(wbCur.dancers[0].look.hair)), 'a dancer can get a tutu and a hair colour for 3D');
+  if (await win.isVisible('.look3d')) await win.click('#dlist .drow .dot'); await win.waitForTimeout(100);
   await win.click('#tab-forms [data-view="aud"]');
   // saved class
   await win.selectOption('#rosterSel', 'save'); await win.fill('#rosterName', 'Jazz Tuesday'); await win.click('#rosterOk'); await win.waitForTimeout(300);
