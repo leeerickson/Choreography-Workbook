@@ -472,6 +472,7 @@ addEventListener('DOMContentLoaded', () => {
 <script src="marks.js"></script>
 <script src="moves.js"></script>
 <script src="motion.js"></script>
+<script src="view3d.js"></script>
 <script src="choreo.js"></script>
 <script>
 (() => {
@@ -693,13 +694,67 @@ function initials(d){ const f = (d.name.trim()[0]||'?').toUpperCase(); return cu
 const svg = $('stageSvg'), sg = svg.querySelector('.st-static'), dg = svg.querySelector('.st-dyn');
 const cv3 = $('stage3d'); let yaw = 0, pitch = 24;
 if (window.SMotion) SMotion.toggle(cv3, () => { needDraw = true; });   // "Moves in 3D" on/off
+if (window.SView3D) SView3D.bar(cv3, {redraw: () => { needDraw = true; }, dancers: () => cur ? cur.dancers : [], slowLoop: () => slowLoop3D(), saveVideo: () => save3DVideo()});
 /* Dancers act out the moves named in the 8-count notes in the 3D view (motion.js) */
 function motionFigure(t){
   if (!window.SMotion) return null;
+  SMotion.setDanceStyle(cur && cur.style);
   if (!(SMotion.on && cur && beatLen() > 0)) { const still = SMotion.figure(SMotion.BASE); return () => still; }   // standing still
   const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1, w = bf < 0 ? 0 : bf - (ph - 1) * cur.phrase;
   return d => SMotion.figure(SMotion.at(cur.notes, ph, w, cur.phrase, d.name) || SMotion.BASE);   // each dancer their own group's moves
 }
+/* 3D try-outs (view3d.js): mirror, camera, counts and move names, trails, spacing, stage lights. live: the count in the corner */
+function view3dOpts(t, live){
+  if (!window.SView3D) return {};
+  const o = SView3D.opts(), p = posAt(t);
+  if (SView3D.counts && cur && beatLen() > 0){
+    const bf = beatAt(t), ph = bf < 0 ? 0 : Math.floor(bf / cur.phrase) + 1, w = bf < 0 ? 0 : bf - (ph - 1) * cur.phrase;
+    if (window.SMotion && SMotion.on) o.moveName = d => SMotion.nameAt(cur.notes, ph, w, cur.phrase, d.name);
+    if (live){ o.overlay = {count: p.lead ? '·' : p.count, sub: p.lead ? 'Lead-in' : phraseLabel(p.phrase)}; }
+  }
+  const si2 = p.lead ? 0 : Math.max(0, sectionFor(p.phrase)); o.spot = si2;
+  return o;
+}
+// "Slow loop this 8-count" from the 3D options: this 8-count, looping, at half speed
+function slowLoop3D(){
+  const p = Math.max(1, posAt(aud.currentTime || 0).phrase || 1); setLoop(p, p);
+  const r = document.querySelector('input[name="speed"][value="0.5"]'); if (r){ r.checked = true; r.dispatchEvent(new Event('change')); }
+  toast(`Looping ${phraseLabel(p)} at half speed.`);
+}
+// "Save 3D video": the section you're in, filmed from the 3D view with the 3D options, the counts and the music, then the share sheet
+let v3Job = null;
+async function save3DVideo(){
+  if (v3Job){ v3Job.cancel = true; return; }
+  if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream){ toast("This phone can't make videos from Workbook Player."); return; }
+  if (!(beatLen() > 0)){ toast('Set the tempo first.'); return; }
+  const here = Math.max(1, posAt(aud.currentTime || 0).phrase || 1), si = Math.max(0, sectionFor(here)), sec = cur.sections[si];
+  const a = sec ? phraseTime(sec.start) : 0, b = Math.min(dur(), sec ? phraseTime(Math.min(sectionEnd(si), totalPhrases()) + 1) : dur()), rate = UI.rate || 1;
+  aud.pause(); const job = v3Job = {cancel:false};
+  toast(`Making a 3D video of ${sec ? sec.name : 'the song'} (${Math.round((b - a)/rate)} s). Tap Save 3D video again to stop.`);
+  try {
+    const xa = new Audio(); xa.src = aud.currentSrc || aud.src; xa.preload = 'auto'; xa.preservesPitch = true; xa.webkitPreservesPitch = true; await waitEv(xa, 'canplay', 8000);
+    const W = 1280, H = 720, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    const C = window.AudioContext || window.webkitAudioContext, actx = new C(), node = actx.createMediaElementSource(xa), dest = actx.createMediaStreamDestination(); node.connect(dest);
+    if (actx.state === 'suspended') await actx.resume().catch(() => {});
+    const stream = cv.captureStream(30); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    const mr = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:4000000, audioBitsPerSecond:160000} : undefined), chunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); }; const stopped = new Promise(res => { mr.onstop = res; });
+    const draw = t => { const S = stateAt(beatAt(t)); SC.render3D(c, {x:0, y:0, w:W, h:H}, cur, S, propsAt(S), {yaw, pitch, dpr:2, figure: motionFigure(t), ...view3dOpts(t, false)}); drawCounts(c, W, H, t, rate, true); };
+    xa.currentTime = a; xa.playbackRate = rate; draw(a); mr.start(500); await xa.play().catch(() => {});
+    await new Promise(res => { const tick = () => { if (job.cancel || xa.ended || xa.currentTime >= b){ res(); return; } draw(xa.currentTime); requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    xa.pause(); if (mr.state !== 'inactive') mr.stop(); await stopped; stream.getTracks().forEach(t => t.stop()); actx.close().catch(() => {});
+    if (job.cancel){ toast('Stopped.'); return; }
+    const blob = new Blob(chunks, {type:(mr.mimeType || mime || 'video/webm').split(';')[0]});
+    await saveVideoFile(blob, `${cur.title} - ${sec ? sec.name : 'song'} 3D${rate < 1 ? ` ${Math.round(rate*100)}pct` : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim());
+  } catch(e){ toast(`Couldn't make the video: ${e && e.message ? e.message : e}`); }
+  finally { v3Job = null; }
+}
+// lets the tests read the open number and draw the 3D view with chosen options
+Object.defineProperty(window, 'wbCur', {get: () => cur});
+window.wb3D = (t, o, box) => { const S = stateAt(beatAt(t)), cv = document.createElement('canvas'); cv.width = box.w; cv.height = box.h;
+  SC.render3D(cv.getContext('2d'), {x:0, y:0, w:box.w, h:box.h}, cur, S, propsAt(S), {yaw:0, pitch:24, dpr:2, figure: motionFigure(t), ...view3dOpts(t, true), ...o}); return cv; };
+window.wbT = p => phraseTime(p); window.wbBeat = () => beatLen();
 const geo = () => SC.geom(stg(), UI.view === '3d' ? 'aud' : UI.view);
 function renderStatic(){
   const is3 = UI.view === '3d'; svg.style.display = is3 ? 'none' : ''; cv3.style.display = is3 ? 'block' : 'none';
@@ -712,7 +767,7 @@ function renderDyn(S){
   if (UI.view === '3d'){
     const r = cv3.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, W = Math.max(2, Math.round(r.width*dpr)), H = Math.max(2, Math.round(r.height*dpr));
     if (cv3.width !== W || cv3.height !== H){ cv3.width = W; cv3.height = H; }
-    SC.render3D(cv3.getContext('2d'), {x:0, y:0, w:W, h:H}, cur, S, propsAt(S), {yaw, pitch, highlight: sel && sel !== 'crew' ? sel : null, dpr, figure: motionFigure(aud.currentTime || 0)}); return;
+    SC.render3D(cv3.getContext('2d'), {x:0, y:0, w:W, h:H}, cur, S, propsAt(S), {yaw, pitch, highlight: sel && sel !== 'crew' ? sel : null, dpr, figure: motionFigure(aud.currentTime || 0), ...view3dOpts(aud.currentTime || 0, true)}); return;
   }
   const g = geo(), k = g.k, F = cur.formations, facing = SC.usesFacing(cur), ed = editable(S); let h = '<g pointer-events="none">', handle = '';
   const path = (i, id, r) => trimEnd(SC.pathPoints(cur, i, id, 24).map(q => g.toS(q[0], q[1])), r);
@@ -1595,6 +1650,7 @@ const SHEETS = {
       return `
         <div class="sfield"><span class="label">Name</span><input type="text" id="dName" value="${esc(d.name)}"></div>
         <div class="sfield"><span class="label">Colour</span><div class="swatches">${DCOL.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${c === d.color}"></button>`).join('')}</div></div>
+        ${window.SView3D ? `<div class="sfield" id="dLook">${SView3D.lookHTML(d)}</div>` : ''}
         ${f ? `<div class="sfield"><span class="label">Facing in ${esc(f.name)}</span><div class="srow"><button class="btn small" id="dL" type="button">⟲</button><b style="min-width:10em; text-align:center">${esc(SC.faceText(faceOf(f, d.id)).replace(/^./, c => c.toUpperCase()))}</b><button class="btn small" id="dR" type="button">⟳</button><button class="btn small" id="dF" type="button">Front</button></div><button class="btn small" id="dAll" type="button" style="justify-self:start">Everyone faces this way</button></div>` : '<p class="muted">Jump to a formation to set facing, timing and paths.</p>'}
         ${len > 0 ? `<div class="sfield"><span class="label">When ${esc(d.name)} moves into ${esc(f.name)}</span><div class="srow"><span class="muted">from</span><select id="dA">${opts(0, len - 1, wa)}</select><span class="muted">to</span><select id="dB">${opts(1, len, wb)}</select></div></div>
           <div class="sfield"><span class="label">Path</span>${f.paths && f.paths[d.id] ? '<div class="srow"><span class="muted">Curved.</span><button class="btn small" id="dStraight" type="button">Straighten</button></div>' : '<span class="muted">Straight. Drag the ◆ on their path to curve it.</span>'}</div>` : ''}
@@ -1603,7 +1659,8 @@ const SHEETS = {
     bind: r => {
       const d = cur.dancers.find(x => x.id === UI.sel); if (!d) return; const S = nowS(), f = !S.moving && S.idx >= 0 ? cur.formations[S.idx] : null, i = S.idx;
       on(r, '#dName', 'change', e => change(() => { d.name = e.target.value.trim() || 'Dancer'; }));
-      r.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => change(() => { d.color = b.dataset.c; })));
+      r.querySelectorAll('.swatches [data-c]').forEach(b => b.addEventListener('click', () => change(() => { d.color = b.dataset.c; })));
+      const lk = r.querySelector('#dLook'); if (lk && window.SView3D) SView3D.bindLook(lk, d, fn => { change(fn); renderSheet(); });
       const face = v => change(() => { f.face = f.face || {}; v = SC.normDeg(v); if (v) f.face[d.id] = v; else delete f.face[d.id]; if (!Object.keys(f.face).length) delete f.face; });
       on(r, '#dL', 'click', () => face(faceOf(f, d.id) - 45)); on(r, '#dR', 'click', () => face(faceOf(f, d.id) + 45)); on(r, '#dF', 'click', () => face(0));
       on(r, '#dAll', 'click', () => change(() => { const v = SC.normDeg(faceOf(f, d.id)); f.face = {}; if (v) cur.dancers.forEach(x => { f.face[x.id] = v; }); else delete f.face; }));

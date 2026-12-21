@@ -299,7 +299,13 @@
 
   /* ---------- 3D audience view (canvas 2D, no libraries) ----------
      o: {yaw, pitch (degrees), highlight, names, dpr, colors:{bg1,bg2,ink,muted},
-         figure: d => a drawing function or null (dancers acting out moves, motion.js)} */
+         figure: d => a drawing function or null (dancers acting out moves, motion.js),
+         3D try-outs (each one only acts when its option is set, so any can be dropped on its own; app/view3d.js sets them):
+         mirror (flip left and right, like the studio mirror), back (watch from behind the dancers),
+         preset: 'aud' | 'top' (overhead) | 'wings' (from the side) | 'follow' (close on o.follow, a dancer id),
+         fancy (wings, a back curtain, coloured spotlights, tape marks; o.t moves the lights, o.spot the colour index),
+         trails (where each dancer travels next), warn (too close, or hidden behind someone),
+         overlay: {count, sub} (the count, big, in the corner), moveName: d => the move a dancer is doing} */
   const PROP_H = { chair: 1.5, stool: 2.2, box: 1.5, bench: 1.5, table: 2.5, ladder: 5, hoop: 0.25, other: 2 };
   const imgCache = new Map();
   function imageFor(src) {
@@ -321,9 +327,9 @@
     if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
     return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
   }
-  function camera(st, yaw, pitch) {
-    const T = [0, 1.6, st.d * 0.45], R = Math.max(st.w * 0.8, st.d * 1.1) + 6, y = yaw * Math.PI / 180, pt = pitch * Math.PI / 180;
-    const C = [T[0] + R * Math.sin(y) * Math.cos(pt), T[1] + R * Math.sin(pt), T[2] - R * Math.cos(y) * Math.cos(pt)];
+  function camera(st, yaw, pitch, o) {
+    o = o || {}; const T = o.T || [0, 1.6, st.d * 0.45], R = o.R || Math.max(st.w * 0.8, st.d * 1.1) + 6, y = yaw * Math.PI / 180, pt = pitch * Math.PI / 180, bk = o.back ? -1 : 1;
+    const C = [T[0] + R * Math.sin(y) * Math.cos(pt) * bk, T[1] + R * Math.sin(pt), T[2] - R * Math.cos(y) * Math.cos(pt) * bk];
     const f = norm([T[0] - C[0], T[1] - C[1], T[2] - C[2]]), r = norm(cross([0, 1, 0], f)), u = cross(f, r);
     return { C, f, r, u };
   }
@@ -333,13 +339,18 @@
   // Stage feet → world: x across, h up, y (depth) away from the audience.
   function render3D(c, box, p, S, PP, o) {
     o = o || {}; const st = stageOf(p), P = palette(st), dpr = o.dpr || 1;
-    const yaw = clamp(o.yaw == null ? 0 : o.yaw, -75, 75), pitch = clamp(o.pitch == null ? 24 : o.pitch, 4, 75), cam = camera(st, yaw, pitch);
+    let yaw = clamp(o.yaw == null ? 0 : o.yaw, -75, 75), pitch = clamp(o.pitch == null ? 24 : o.pitch, 4, 75);
+    const fq = o.preset === 'follow' && o.follow && S.pos[o.follow], back = !!o.back;
+    if (o.preset === 'top') { yaw = 0; pitch = 86; } else if (o.preset === 'wings') { yaw = 86; pitch = 12; } else if (fq) pitch = Math.max(pitch, 14);
+    const cam = camera(st, yaw, pitch, fq ? { T: [fq[0], 2.6, fq[1]], R: 15, back } : { back });
     const raw = (x, h, y) => { const v = [x - cam.C[0], h - cam.C[1], y - cam.C[2]], z = Math.max(0.5, dot(v, cam.f)); return [dot(v, cam.r) / z, -dot(v, cam.u) / z, z]; };
-    // Fit the stage (with headroom for dancers and the back wall) into the box.
+    // Fit the stage (with headroom for dancers and the back wall) into the box; following a dancer frames just them.
     const fitPts = [[-st.w / 2, 0, 0], [st.w / 2, 0, 0], [-st.w / 2, 0, st.d], [st.w / 2, 0, st.d], [-st.w / 2, 6.5, 0], [st.w / 2, 6.5, 0], [-st.w / 2, 7.5, st.d], [st.w / 2, 7.5, st.d], [0, -1.4, 0]].map(q => raw(q[0], q[1], q[2]));
     const minX = Math.min(...fitPts.map(q => q[0])), maxX = Math.max(...fitPts.map(q => q[0])), minY = Math.min(...fitPts.map(q => q[1])), maxY = Math.max(...fitPts.map(q => q[1]));
-    const sc = Math.min(box.w * 0.94 / (maxX - minX), box.h * 0.9 / (maxY - minY)), ox = box.x + box.w / 2 - (minX + maxX) / 2 * sc, oy = box.y + box.h / 2 - (minY + maxY) / 2 * sc;
-    const pr = (x, h, y) => { const q = raw(x, h, y); return [ox + q[0] * sc, oy + q[1] * sc, q[2]]; };
+    let sc = Math.min(box.w * 0.94 / (maxX - minX), box.h * 0.9 / (maxY - minY)), ox = box.x + box.w / 2 - (minX + maxX) / 2 * sc, oy = box.y + box.h / 2 - (minY + maxY) / 2 * sc;
+    if (fq) { const a0 = raw(fq[0], 0, fq[1]), a1 = raw(fq[0], 6, fq[1]), mid = raw(fq[0], 3, fq[1]); sc = box.h * 0.5 / Math.max(1e-6, Math.abs(a0[1] - a1[1])); ox = box.x + box.w / 2 - mid[0] * sc; oy = box.y + box.h * 0.52 - mid[1] * sc; }
+    const mx0 = box.x + box.w / 2, flip = !!o.mirror;
+    const pr = (x, h, y) => { const q = raw(x, h, y), sx = ox + q[0] * sc; return [flip ? 2 * mx0 - sx : sx, oy + q[1] * sc, q[2]]; };
     const ftPx = (x, y) => { const a = pr(x, 0, y), b = pr(x, 5, y); return Math.abs(a[1] - b[1]) / 5; };
     c.save(); c.beginPath(); c.rect(box.x, box.y, box.w, box.h); c.clip();
     const bg = c.createLinearGradient(0, box.y, 0, box.y + box.h); bg.addColorStop(0, (o.colors && o.colors.bg1) || '#0B0E18'); bg.addColorStop(1, (o.colors && o.colors.bg2) || '#1A1F31');
@@ -348,7 +359,14 @@
     // back wall (cyc) and the stage lip
     const W2 = st.w / 2 + 3, cycTop = 11;
     const cyc = [pr(-W2, 0, st.d + 1), pr(W2, 0, st.d + 1), pr(W2, cycTop, st.d + 1), pr(-W2, cycTop, st.d + 1)];
-    const cg = c.createLinearGradient(0, cyc[2][1], 0, cyc[0][1]); cg.addColorStop(0, '#1B2140'); cg.addColorStop(1, '#3A3F72'); poly(cyc, cg);
+    if (!back) {
+      const cg = c.createLinearGradient(0, cyc[2][1], 0, cyc[0][1]); cg.addColorStop(0, o.fancy ? '#3a0c14' : '#1B2140'); cg.addColorStop(1, o.fancy ? '#6e1a26' : '#3A3F72'); poly(cyc, cg);
+      if (o.fancy) {   // a velvet back curtain: folds as light and dark stripes, and a valance along the top
+        const nF = Math.round(W2 * 2 / 1.5);
+        for (let i = 0; i < nF; i++) { const x0 = -W2 + i * W2 * 2 / nF, x1 = x0 + W2 / nF; poly([pr(x0, 0, st.d + 1), pr(x1, 0, st.d + 1), pr(x1, cycTop, st.d + 1), pr(x0, cycTop, st.d + 1)], 'rgba(0,0,0,.22)'); }
+        poly([pr(-W2, cycTop - 1.6, st.d + 0.9), pr(W2, cycTop - 1.6, st.d + 0.9), pr(W2, cycTop, st.d + 0.9), pr(-W2, cycTop, st.d + 0.9)], '#4a0f1a');
+      }
+    }
     poly([pr(-st.w / 2, 0, 0), pr(st.w / 2, 0, 0), pr(st.w / 2, -1.4, 0), pr(-st.w / 2, -1.4, 0)], '#090B12');
     // floor
     const fl = [pr(-st.w / 2, 0, 0), pr(st.w / 2, 0, 0), pr(st.w / 2, 0, st.d), pr(-st.w / 2, 0, st.d)];
@@ -393,10 +411,74 @@
       items.push({ z: pr(s.x, 0, s.y)[2], draw: () => drawPrism(foot, PROP_H[prp.kind] || 2, prp.kind === 'chair' ? { s, cs, sn, w, d } : null, s.moving) });
     });
     p.dancers.forEach(d => { const q = S.pos[d.id]; if (!q) return; items.push({ z: pr(q[0], 0, q[1])[2], d, q }); });
-    items.forEach(it => { if (!it.d) return; const a = pr(it.q[0], 0, it.q[1]), px = ftPx(it.q[0], it.q[1]); c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(a[0], a[1], px * 1.0, px * 0.35, 0, 0, Math.PI * 2); c.fill(); });
+    if (!o.figure) items.forEach(it => { if (!it.d) return; const a = pr(it.q[0], 0, it.q[1]), px = ftPx(it.q[0], it.q[1]); c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(a[0], a[1], px * 1.0, px * 0.35, 0, 0, Math.PI * 2); c.fill(); });
+    if (o.fancy) spotlights();
+    if (o.trails) trails();
+    const flags = o.warn ? spacing() : {};
+    if (o.fancy) wings();
     items.sort((a, b) => b.z - a.z);
-    items.forEach(it => { if (it.draw) { c.globalAlpha = hl ? 0.55 : 1; it.draw(); c.globalAlpha = 1; } else drawDancer(it.d, it.q); });
+    items.forEach(it => { if (it.draw) { c.globalAlpha = hl ? 0.55 : 1; it.draw(); c.globalAlpha = 1; } else { drawDancer(it.d, it.q); if (flags[it.d.id] === 'hidden') hiddenTag(it.d, it.q); } });
+    if (o.overlay) countBox();
     c.restore();
+
+    // coloured pools of light on the floor that drift slowly, and soft beams from above
+    function spotlights() {
+      const SPOT = [['255,90,140', '90,170,255', '255,200,80'], ['120,255,190', '255,120,80', '160,120,255'], ['255,230,150', '255,140,200', '120,200,255']][(o.spot || 0) % 3];
+      const t = o.t || 0; c.save(); c.globalCompositeOperation = 'lighter';
+      [[-st.w * 0.28, st.d * 0.4], [0, st.d * 0.55], [st.w * 0.28, st.d * 0.4]].forEach(([x, y], i) => {
+        x += Math.sin(t * 0.6 + i * 2.1) * st.w * 0.08; y += Math.cos(t * 0.45 + i) * st.d * 0.08;
+        const ctr = pr(x, 0, y), rx = Math.abs(pr(x + 6, 0, y)[0] - ctr[0]), ry = Math.max(4, Math.abs(pr(x, 0, y + 6)[1] - ctr[1]));
+        const g = c.createRadialGradient(ctr[0], ctr[1], 0, ctr[0], ctr[1], Math.max(rx, ry)); g.addColorStop(0, `rgba(${SPOT[i]},.34)`); g.addColorStop(1, `rgba(${SPOT[i]},0)`);
+        c.save(); c.translate(ctr[0], ctr[1]); c.scale(1, ry / Math.max(rx, ry)); c.translate(-ctr[0], -ctr[1]);
+        c.fillStyle = g; c.beginPath(); c.arc(ctr[0], ctr[1], Math.max(rx, ry), 0, Math.PI * 2); c.fill(); c.restore();
+        if (!back) { const top = pr(x * 0.5, 18, y - 6), b1 = pr(x - 5, 0, y), b2 = pr(x + 5, 0, y), bg2 = c.createLinearGradient(top[0], top[1], ctr[0], ctr[1]);
+          bg2.addColorStop(0, `rgba(${SPOT[i]},0)`); bg2.addColorStop(1, `rgba(${SPOT[i]},.07)`); poly([top, b1, b2], bg2); }
+      });
+      c.restore();
+      // tape marks: a cross on the centre line every 4 ft
+      c.strokeStyle = 'rgba(242,194,0,.75)'; c.lineWidth = Math.max(1.5, ftPx(0, 0) * 0.08);
+      for (let y = 4; y < st.d; y += 4) { const a1 = pr(-0.35, 0.01, y), a2 = pr(0.35, 0.01, y), b1 = pr(0, 0.01, y - 0.35), b2 = pr(0, 0.01, y + 0.35); line(a1, a2); line(b1, b2); }
+    }
+    // the wings: black side curtains (legs) at three depths on each side
+    function wings() {
+      [-1, 1].forEach(sd => [0.12, 0.45, 0.78].forEach(k => { if (o.preset === 'wings' && Math.sign(cam.C[0]) === sd) return;   // not the wing the camera stands in
+        const y = st.d * k, x0 = sd * (st.w / 2 + 0.4), x1 = sd * (st.w / 2 + 3.4), h = 12;
+        items.push({ z: pr((x0 + x1) / 2, 3, y)[2], draw: () => { const q = [pr(x0, 0, y), pr(x1, 0, y), pr(x1, h, y), pr(x0, h, y)];
+          const g = c.createLinearGradient(q[0][0], 0, q[1][0], 0); g.addColorStop(0, '#16131c'); g.addColorStop(1, '#07060a'); poly(q, g, 'rgba(255,255,255,.06)', 1); } });
+      }));
+    }
+    // a faint line on the floor from each dancer to where they go in the next formation
+    function trails() {
+      const F = p.formations || [], i = S.idx + 1; if (!F[i]) return;
+      c.save(); c.setLineDash([6 * dpr, 5 * dpr]); c.lineWidth = Math.max(1.5, 2 * dpr);
+      p.dancers.forEach(d => { const pts = pathPoints(p, i, d.id, 24); if (pts.length < 2) return;
+        c.strokeStyle = d.color; c.globalAlpha = hl && hl !== d.id ? 0.15 : 0.55; c.beginPath(); pts.forEach((q, j) => { const v = pr(q[0], 0.03, q[1]); j ? c.lineTo(v[0], v[1]) : c.moveTo(v[0], v[1]); }); c.stroke();
+        const e = pts[pts.length - 1], v = pr(e[0], 0.03, e[1]), r0 = ftPx(e[0], e[1]) * 0.3; c.setLineDash([]); c.beginPath(); c.arc(v[0], v[1], r0, 0, Math.PI * 2); c.stroke(); c.setLineDash([6 * dpr, 5 * dpr]); });
+      c.restore();
+    }
+    // red rings under dancers closer than 2 ft, an amber ring and a "hidden" tag on anyone the audience can't see
+    function spacing() {
+      const out = {}, ds = p.dancers.filter(d => S.pos[d.id]);
+      ds.forEach((a, i) => ds.slice(i + 1).forEach(b => { const A = S.pos[a.id], B = S.pos[b.id];
+        if (Math.hypot(A[0] - B[0], A[1] - B[1]) < 2) { out[a.id] = out[b.id] = 'close'; const pa = pr(A[0], 0.02, A[1]), pb = pr(B[0], 0.02, B[1]); c.strokeStyle = '#FF4D5E'; c.lineWidth = 2 * dpr; line(pa, pb); } }));
+      if (!o.preset || o.preset === 'aud') ds.forEach(a => ds.forEach(b => { if (a === b || out[a.id]) return; const A = S.pos[a.id], B = S.pos[b.id], za = pr(A[0], 0, A[1])[2], zb = pr(B[0], 0, B[1])[2];
+        if (za <= zb + 1) return; const ha = pr(A[0], 5, A[1]), fb = pr(B[0], 0, B[1]), tb = pr(B[0], 5.6, B[1]), w = ftPx(B[0], B[1]) * 0.55;
+        if (Math.abs(ha[0] - fb[0]) < w && ha[1] > tb[1] && ha[1] < fb[1]) out[a.id] = 'hidden'; }));
+      Object.entries(out).forEach(([id, k]) => { const q = S.pos[id], a = pr(q[0], 0.02, q[1]), px = ftPx(q[0], q[1]);
+        c.strokeStyle = k === 'close' ? '#FF4D5E' : '#FFB020'; c.lineWidth = 2.5 * dpr; c.beginPath(); c.ellipse(a[0], a[1], px * 1.3, px * 0.45, 0, 0, Math.PI * 2); c.stroke(); });
+      return out;
+    }
+    function hiddenTag(d, q) { const a = pr(q[0], 6.4, q[1]), fz = clamp(ftPx(q[0], q[1]) * 0.5, 8 * dpr, 12 * dpr); c.font = `700 ${fz}px Inter, sans-serif`; c.textAlign = 'center';
+      const t = 'hidden', tw = c.measureText(t).width; c.fillStyle = '#FFB020'; c.fillRect(a[0] - tw / 2 - 3 * dpr, a[1] - fz, tw + 6 * dpr, fz * 1.3); c.fillStyle = '#1a1200'; c.fillText(t, a[0], a[1]); }
+    // the count, big, in the top right corner
+    function countBox() {
+      const u = Math.min(box.w, box.h) / 100, x = box.x + box.w - 4 * u, y = box.y + Math.max(4 * u, 44 * dpr); c.textAlign = 'right'; c.textBaseline = 'top';
+      c.font = `900 ${18 * u}px Archivo, "Arial Narrow", sans-serif`; const cw = c.measureText(String(o.overlay.count)).width;
+      c.font = `600 ${3.4 * u}px Inter, sans-serif`; const sw = c.measureText(o.overlay.sub || '').width, bw = Math.max(cw, sw) + 5 * u;
+      c.fillStyle = 'rgba(8,10,20,.6)'; c.fillRect(x - bw + 2.5 * u, y - 1.5 * u, bw, 25 * u);
+      c.fillStyle = '#F5B83D'; c.font = `900 ${18 * u}px Archivo, "Arial Narrow", sans-serif`; c.fillText(String(o.overlay.count), x, y);
+      c.fillStyle = '#E9E8F5'; c.font = `600 ${3.4 * u}px Inter, sans-serif`; c.fillText(o.overlay.sub || '', x, y + 19 * u); c.textBaseline = 'alphabetic';
+    }
 
     function drawPrism(foot, h, chair, moving) {
       const base = foot.map(q => pr(q[0], 0, q[1])), top = foot.map(q => pr(q[0], h, q[1])), n = foot.length;
@@ -428,6 +510,7 @@
       if (fig) {   // a jointed figure acting out a move (motion.js)
         const hd = fig(c, { d, q, deg, pr, px, cam }); c.globalAlpha = dim ? 0.3 : 1;
         if (o.names !== false) nameTag(hd[0], hd[1] - hd[2]);
+        const mn = o.moveName && o.moveName(d); if (mn) moveTag(hd[0], hd[1] - hd[2], mn);
         c.globalAlpha = 1; return;
       }
       const x = a[0], y = a[1], legTop = y - Hh * 0.47, sh = y - Hh * 0.8, headR = Hh * 0.085, headY = y - Hh * 0.9;
@@ -443,6 +526,10 @@
       if (toward > -0.3) { c.fillStyle = shade(d.color, -0.5); c.beginPath(); c.arc(x + side * headR * 0.7, headY + headR * 0.05, Math.max(1, headR * 0.16), 0, Math.PI * 2); c.fill(); }
       if (o.names !== false) nameTag(x, headY - headR);
       c.globalAlpha = 1;
+      function moveTag(x, top, t) {   // the move, in gold, above the name
+        const fz = clamp(px * 0.5, 8 * dpr, 12 * dpr), ty = top - clamp(px * 0.62, 9 * dpr, 14 * dpr) * 1.9; c.font = `700 ${fz}px Inter, sans-serif`; c.textAlign = 'center';
+        const tw = c.measureText(t).width; c.fillStyle = 'rgba(8,10,20,.7)'; c.fillRect(x - tw / 2 - 3 * dpr, ty - fz * 0.95, tw + 6 * dpr, fz * 1.25); c.fillStyle = '#F5B83D'; c.fillText(t, x, ty);
+      }
       function nameTag(x, top) {
         const t = d.name, fz = clamp(px * 0.62, 9 * dpr, 14 * dpr); c.font = `600 ${fz}px Inter, sans-serif`; c.textAlign = 'center';
         const tw = c.measureText(t).width, ty = top - fz * 0.55;

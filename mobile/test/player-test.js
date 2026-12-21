@@ -164,6 +164,13 @@ const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript',
     const off = await page.evaluate(() => [SMotion.on, localStorage.getItem('motion3d'), document.querySelector('.mo-btn').getAttribute('aria-pressed')].join());
     await page.click('#floorBox .mo-btn');
     ok(off === 'false,off,false' && await page.evaluate(() => SMotion.on), `the Moves in 3D button turns moves off and back on (${off})`);
+    // 3D options (try-outs)
+    await page.click('#floorBox .v3-btn'); await page.waitForSelector('#floorBox .v3-panel:not([hidden])');
+    for (const sel of ['[data-k="view"] [data-v="mirror"]', '[data-k="preset"] [data-v="follow"]', '[data-k="preset"] [data-v="top"]', '[data-k="preset"] [data-v="aud"]', '[data-k="view"] [data-v="front"]']) { await page.click('#floorBox .v3-panel ' + sel); await page.waitForTimeout(120); }
+    await page.click('#floorBox .v3-panel [data-a="slow"]'); await page.waitForTimeout(200);
+    ok((await page.textContent('#speedBadge')).includes('50') && await page.evaluate(() => JSON.parse(localStorage.getItem('view3d')).preset === 'aud'), '3D options: views and cameras switch, and Slow loop plays this 8-count at half speed');
+    await page.evaluate(() => { const r = document.querySelector('input[name="speed"][value="1"]'); r.checked = true; r.dispatchEvent(new Event('change')); });
+    await page.click('#floorBox .v3-btn'); await page.waitForTimeout(100);
   }
   ok(top0 === await page.$eval('#floorBox', e => Math.round(e.getBoundingClientRect().height)) && await page.isVisible('#playBtn'), 'switching to 3D does not move the controls');
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
