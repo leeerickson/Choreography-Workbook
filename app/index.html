@@ -663,7 +663,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
       <div class="panel">
         <div class="panel-head"><h2>How sharing works</h2></div>
         <ol class="muted" style="margin:0; padding-left:18px; display:grid; gap:4px">
-          <li>Save the share file (a <b>.dance</b> file) anywhere: Documents, a USB stick, OneDrive.</li>
+          <li>Save the share file (a <b>.dance</b> file). It goes in <b>Documents › SI Dance Files</b>, the folder every SI app saves to and opens from first. You can pick another place, like a USB stick or OneDrive.</li>
           <li>Send it by email or messages, like any attachment.</li>
           <li>The other teacher double-clicks it, or uses <b>Open a share file</b>, and it arrives as a new project in their library.</li>
         </ol>
@@ -720,6 +720,7 @@ input[type="number"]{width:72px; font-family:var(--f-mono)}
 <script src="stagecore.js"></script>
 <script src="si-motion.js"></script>
 <script src="si-processed.js"></script>
+<script src="si-files.js"></script>
 <script>/* the studio tools' shared motion: sliders fill with the Workbook's pink, pages slide in */ addEventListener('DOMContentLoaded', () => { if (window.SIMotion) { SIMotion.faders(); SIMotion.watchPages('[id^="tab-"], .screen, .view'); } });</script>
 <script src="icons.js"></script>
 <script src="controls.js"></script>
@@ -1199,6 +1200,14 @@ async function storeShareMedia(id, p, s, m){
   if (m.video && s.video){ await putMedia(id+':video', new Blob([m.video.data], {type:MIME[m.video.ext]||''})); p.video = s.video; }
 }
 // Opening a .dance file: a number you already have (same uid) is updated in place instead of added twice.
+// Opening a .dance: the SI Dance Files folder every studio app saves to comes first; "Look elsewhere…" opens the usual picker.
+async function openDance(){
+  const W = window.workbook;
+  if (!window.SIFiles || !W.listDance) return importShare(await W.openShare());
+  const r = await SIFiles.pick({list: W.listDance, reveal: W.revealDance});
+  if (!r) return;
+  importShare(await (r.browse ? W.openShare() : W.openDancePath(r.file.path)));
+}
 async function importShare(share){
   if (!share) return;
   if (!share.ok){ if (!share.canceled) toast(share.error || "That file couldn't be opened."); return; }
@@ -1238,7 +1247,7 @@ async function updateFromShare(mine, share){
 $('iaReplace').addEventListener('click', async () => { const x = pendingImport; pendingImport = null; $('importAsk').hidden = true; if (x) await updateFromShare(x.mine, x.share); });
 $('iaBoth').addEventListener('click', async () => { const x = pendingImport; pendingImport = null; $('importAsk').hidden = true; if (x) await addShared(x.share, null, ' (from file)'); });
 $('iaCancel').addEventListener('click', () => { pendingImport = null; $('importAsk').hidden = true; });
-$('importBtn').addEventListener('click', async () => importShare(await window.workbook.openShare()));
+$('importBtn').addEventListener('click', async () => openDance());
 
 /* ================= open / close project ================= */
 let audioUrl = null, videoUrl = null;
@@ -2936,7 +2945,7 @@ $('updChk').addEventListener('change', e => setMeta('updOn', e.target.checked));
   importShare(pending);
   window.workbook.onMenu(async name => {
     if (name === 'new') $('newFile').click();
-    else if (name === 'open') importShare(await window.workbook.openShare());
+    else if (name === 'open') openDance();
     else if (name === 'library'){ if (cur) closeProject(); }
     else if (name === 'updates') checkUpdates(true);
     else if (name === 'undo' || name === 'redo'){ if (inTextField() || !cur) document.execCommand(name); else (name === 'undo' ? histUndo : histRedo)(); }

@@ -48,6 +48,7 @@ jobs:
           node test/player-test.js
           node test/editor-test.js
           node test/update-test.js
+          node test/folder-test.js
       - name: Build the APK
         working-directory: mobile/android
         env:

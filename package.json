@@ -1,7 +1,7 @@
 {
   "name": "choreography-workbook",
   "productName": "Choreographers Workbook",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Build, rehearse, print and share dance choreography. No login; everything stays on your PC.",
   "main": "main.js",
   "updates": {
@@ -19,7 +19,7 @@
     "pack:win": "electron-builder --win --x64 --dir --publish never",
     "dist": "npm run pack:win && node build/stamp-exe.js && electron-builder --win --x64 --prepackaged dist/win-unpacked --publish never",
     "test": "node test/beats-test.js && node test/choreo-test.js && node test/smoke.js && node test/update-test.js && node test/film-test.js && node test/wp-test.js && node test/i18n-test.js",
-    "sync-core": "node -e \"['stagecore.js','songcore.js','theme.css','icons.js','controls.js','voice.js','voice-data.js','marks.js','moves.js','motion.js','view3d.js','i18n.js','i18n-es.js','splash.js','si-studio.css','si-motion.js','choreo.js','si-processed.js'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
+    "sync-core": "node -e \"['stagecore.js','songcore.js','theme.css','icons.js','controls.js','voice.js','voice-data.js','marks.js','moves.js','motion.js','view3d.js','i18n.js','i18n-es.js','splash.js','si-studio.css','si-motion.js','choreo.js','si-processed.js','si-files.js'].forEach(f => require('fs').copyFileSync('app/'+f,'mobile/www/'+f))\"",
     "dist:portable": "npm run pack:win && node build/stamp-exe.js && electron-builder --win portable zip --x64 --prepackaged dist/win-unpacked --publish never",
     "dist:mac": "electron-builder --mac --publish never"
   },
@@ -44,6 +44,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "si-dance-folder.js",
       "app/**/*",
       "package.json"
     ],

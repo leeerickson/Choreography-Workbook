@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, ipcMain, dialog, shell, net, safeStorage } = r
 const path = require('path');
 const fs = require('fs');
 const AdmZip = require('adm-zip');
+const SIDance = require('./si-dance-folder');   // the SI Dance Files folder every studio app shares
 
 const SHARE_EXT = 'dance';
 const FORMAT = 1;
@@ -176,7 +177,7 @@ function readShare(filePath) {
 ipcMain.handle('share:save', async (_e, { title, data, media }) => {
   const res = await dialog.showSaveDialog(win, {
     title: 'Save share file',
-    defaultPath: path.join(app.getPath('documents'), safeName(title) + '.' + SHARE_EXT),
+    defaultPath: path.join(SIDance.dir(app), safeName(title) + '.' + SHARE_EXT),
     filters: [{ name: 'Choreographers Workbook share file', extensions: [SHARE_EXT] }]
   });
   if (res.canceled || !res.filePath) return { ok: false, canceled: true };
@@ -263,13 +264,21 @@ ipcMain.handle('wp:open', (_e, link) => { if (/^https?:\/\//i.test(String(link))
 
 ipcMain.handle('share:open', async () => {
   const res = await dialog.showOpenDialog(win, {
-    title: 'Open share file', properties: ['openFile'],
+    title: 'Open share file', properties: ['openFile'], defaultPath: SIDance.dir(app),
     filters: [{ name: 'Choreographers Workbook share file', extensions: [SHARE_EXT] }, { name: 'All files', extensions: ['*'] }]
   });
   if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
   try { return { ok: true, ...readShare(res.filePaths[0]) }; }
   catch (err) { return { ok: false, error: friendly(err) }; }
 });
+
+// The SI Dance Files folder: listed first when opening, with "Look elsewhere…" for the usual file picker.
+ipcMain.handle('dance:list', () => { const dir = SIDance.dir(app); return { dir, files: SIDance.list(dir) }; });
+ipcMain.handle('dance:openPath', (_e, file) => {
+  if (!SIDance.inside(SIDance.dir(app), file)) return { ok: false, error: "That file isn't in the SI Dance Files folder." };
+  try { return { ok: true, ...readShare(file) }; } catch (err) { return { ok: false, error: friendly(err) }; }
+});
+ipcMain.handle('dance:reveal', () => shell.openPath(SIDance.dir(app)));
 
 ipcMain.handle('share:pending', () => {
   if (!pendingOpen) return null;
