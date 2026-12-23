@@ -63,7 +63,10 @@ jobs:
         with:
           name: workbook-player-android
           path: mobile/Workbook-Player-*.apk
-      - uses: softprops/action-gh-release@v2
+      # Only main and version tags publish: a release here is offered to everyone as an update, so a branch build
+      # keeps its files as a workflow artifact instead.
+      - if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v${{ steps.ver.outputs.v }}-build${{ github.run_number }}
           target_commitish: ${{ github.sha }}

@@ -118,7 +118,10 @@ jobs:
           else
             echo "note=Windows will say \"Windows protected your PC\" because this build isn't code-signed. Click **More info**, then **Run anyway**." >> "$GITHUB_OUTPUT"
           fi
-      - uses: softprops/action-gh-release@v2
+      # Only main and version tags publish: a release here is offered to everyone as an update, so a branch build
+      # keeps its files as a workflow artifact instead.
+      - if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag || steps.ver.outputs.pkg }}
           target_commitish: ${{ github.sha }}
