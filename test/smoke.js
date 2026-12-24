@@ -9,8 +9,9 @@ const AdmZip = require('adm-zip');
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'workbook-'));
-  const sharePath = path.join(tmp, 'Spotlight.dance'), pdfPath = path.join(tmp, 'Spotlight.pdf');
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`] });
+  const danceDir = path.join(tmp, 'SI Dance Files');   // the shared folder every studio app saves .dance files to (SI_DANCE_DIR stands in for Documents/SI Dance Files)
+  const sharePath = path.join(danceDir, 'Spotlight.dance'), pdfPath = path.join(tmp, 'Spotlight.pdf');
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'profile')}`], env: { ...process.env, SI_DANCE_DIR: danceDir } });
   const win = await require('./main-window')(app);
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond && process.env.CI) console.log('::error::' + String(msg).replace(/\r?\n/g, ' ')); if (!cond) process.exitCode = 1; };
@@ -177,9 +178,12 @@ const AdmZip = require('adm-zip');
   ok((await win.$$eval('#rosterSel option', o => o.map(x => x.textContent))).includes('Add Jazz Tuesday (8)'), 'dancers can be saved as a class');
   await win.click('[data-tab="share"]'); await win.waitForTimeout(300);
 
-  await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, sharePath);
+  await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async (_w, o) => { global.lastSaveAt = o.defaultPath; return { canceled: false, filePath: p }; }; }, sharePath);
   await win.click('[data-tab="share"]');
   await win.click('#makeShare');
+  await win.waitForFunction(() => !document.getElementById('shareOut').hidden, null, { timeout: 10000 });
+  const saveAt = await app.evaluate(() => global.lastSaveAt);
+  ok(path.dirname(saveAt) === danceDir && fs.existsSync(danceDir), `saving a .dance starts in the shared SI Dance Files folder (${saveAt})`);
   await win.waitForFunction(() => !document.getElementById('shareOut').hidden, null, { timeout: 10000 });
   const zip = new AdmZip(sharePath), data = JSON.parse(zip.readAsText('project.json'));
   ok(data.app === 'choreo-workbook' && data.format === 1, '.dance file is a zip with project.json');
@@ -217,28 +221,33 @@ const AdmZip = require('adm-zip');
   console.log(`INFO video sound format on ${process.platform}: ${audioFmt}`);
 
   // Sync by file: the same number (same uid) is recognised, updated in place, or asked about
-  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, sharePath);
   await win.click('#backBtn');
   await win.waitForSelector('.card');
   await win.click('#importBtn');
+  await win.waitForSelector('dialog.si-files .si-files-row', { timeout: 10000 });
+  const listed = await win.$$eval('dialog.si-files .si-files-row .si-files-name', r => r.map(x => x.textContent));
+  ok(listed.length === 1 && listed[0] === 'Spotlight' && /SI Dance Files/.test(await win.textContent('dialog.si-files .si-files-head')), `opening lists the SI Dance Files folder first (${listed.join(', ')})`);
+  ok(await win.isVisible('dialog.si-files [data-a="browse"]'), 'the open window has "Look elsewhere…" for files in other places');
+  await win.dblclick('dialog.si-files .si-files-row');
   await win.waitForFunction(() => document.getElementById('toast').textContent.includes('already have this version'), null, { timeout: 10000 });
   ok((await win.$$('.card')).length === 1, 'opening your own unchanged file is recognised, not added twice');
   ok(typeof data.project.uid === 'string' && data.project.updated > 0, '.dance file carries the number\'s id and version');
   const edited = path.join(tmp, 'Spotlight-edited.dance');
   const writeVersion = (file, patch) => { const z = new AdmZip(); z.addFile('project.json', Buffer.from(JSON.stringify({ ...data, project: { ...data.project, ...patch } }))); z.writeZip(file); };
   writeVersion(edited, { title: 'Spotlight (edited on phone)', updated: data.project.updated + 60000, base: data.project.updated });
-  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, edited);
-  await win.click('#importBtn');
+  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async (_w, o) => { global.lastOpenAt = o.defaultPath; return { canceled: false, filePaths: [p] }; }; }, edited);
+  await win.click('#importBtn'); await win.click('dialog.si-files [data-a="browse"]');
   await win.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Updated'), null, { timeout: 10000 });
   ok((await win.$$('.card')).length === 1 && (await win.textContent('#cards')).includes('Spotlight (edited on phone)'), 'a file edited elsewhere updates the number in place');
+  ok(await app.evaluate(() => global.lastOpenAt) === danceDir, '"Look elsewhere…" opens the usual file picker, starting in SI Dance Files');
   // change it here too, then open another edited copy: both changed, so the app asks
   await win.click('.card [data-a="open"]'); await win.waitForSelector('#projView:not([hidden])');
   await win.fill('#pTitle', 'Spotlight (edited here)'); await win.waitForTimeout(400);
   await win.click('#backBtn'); await win.waitForSelector('.card');
   const other = path.join(tmp, 'Spotlight-other.dance');
   writeVersion(other, { title: 'Spotlight (edited by another teacher)', updated: data.project.updated + 120000, base: data.project.updated + 60000 });
-  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, other);
-  await win.click('#importBtn');
+  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async (_w, o) => { global.lastOpenAt = o.defaultPath; return { canceled: false, filePaths: [p] }; }; }, other);
+  await win.click('#importBtn'); await win.click('dialog.si-files [data-a="browse"]');
   await win.waitForSelector('#importAsk:not([hidden])', { timeout: 10000 });
   ok((await win.textContent('#importAskText')).includes('was changed on this PC and in the file'), 'when both copies changed, the app asks what to do');
   await win.click('#iaBoth');

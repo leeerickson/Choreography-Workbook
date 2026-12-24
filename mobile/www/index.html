@@ -452,6 +452,7 @@ body.editing .dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 <script src="stagecore.js"></script>
 <script src="si-motion.js"></script>
 <script src="si-processed.js"></script>
+<script src="si-files.js"></script>
 <script>/* the studio tools' shared motion: sliders fill with the Workbook's pink, pages slide in */ addEventListener('DOMContentLoaded', () => { if (window.SIMotion) { SIMotion.faders(); SIMotion.watchPages('[id^="tab-"], .screen, .view'); } });</script>
 <script>/* the studio step bar: Music, Dance, Practise, Show. The Workbook is step 2. */
 addEventListener('DOMContentLoaded', () => {
@@ -459,7 +460,7 @@ addEventListener('DOMContentLoaded', () => {
   if (!slot || !window.SIMotion || !SIMotion.stepBar) return;
   slot.append(SIMotion.stepBar('dance', {
     music: { text: 'The teacher makes and cuts the music in SI Music Editor on a computer, then sends it to the Workbook.' },
-    dance: { text: "You're here: step 2 of 4. Open a .dance file and rehearse the counts, notes and formations.", label: 'Open a .dance file', run: () => document.getElementById('openFile').click() },
+    dance: { text: "You're here: step 2 of 4. Open a .dance file and rehearse the counts, notes and formations.", label: 'Open a .dance file', run: () => openPhoneDance() },
     practise: { text: 'SI Class Player is made for practising: it opens the same .dance, with speed that keeps the key and your place on the stage.' },
     show: { text: 'On the night, the show computer plays every number in Recital Show Player from its show copy.' }
   }));
@@ -626,6 +627,16 @@ function askChoice(text, buttons){
     $('eBody').querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { $('eSheet').hidden = true; $('eClose').hidden = false; res(b.dataset.k); }));
   });
 }
+// Opening: on Android the shared SI Dance Files folder is listed first (allowed once); "Look elsewhere…" is the phone's own picker.
+async function openPhoneDance(){
+  const A = window.SIFiles && SIFiles.android();
+  if (!A){ $('openFile').click(); return; }
+  const r = await SIFiles.pick({list: A.list, note: 'Files from SI Music Editor and the other SI apps land in Documents › SI Dance Files.'});
+  if (!r) return;
+  if (r.browse){ $('openFile').click(); return; }
+  try { await openDance(await A.file(r.file)); } catch(e){ toast(`Couldn't open it: ${e && e.message ? e.message : e}`); }
+}
+document.querySelector('label[for="openFile"]').addEventListener('click', e => { if (window.SIFiles && SIFiles.android()){ e.preventDefault(); openPhoneDance(); } });
 $('openFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) await openDance(f); });
 $('demoBtn').addEventListener('click', async () => { await putProject(demoProject()); await renderLib(); openSong('demo-spotlight'); });
 
@@ -1829,7 +1840,20 @@ async function shareDance(full){
     if (v) zip.file(`media/video.${ext(v, p.video.name, 'mp4')}`, v);
   }
   const blob = await zip.generateAsync({type:'blob', mimeType:'application/zip'});
-  await saveFileOut(blob, `${(p.title || 'number').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.dance`, 'Send your .dance file');
+  const name = `${(p.title || 'number').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.dance`;
+  await keepDance(name, blob);
+  await saveFileOut(blob, name, 'Send your .dance file');
+}
+// Every .dance is kept in the SI Dance Files folder too, where all the SI apps look first.
+// Android: Documents › SI Dance Files (allowed once). iPhone: SI Dance Files in this app's folder in the Files app
+// (iPhone apps can't share one folder without a paid Apple developer account).
+async function keepDance(name, blob){
+  const cap = window.Capacitor, P = cap && cap.isNativePlatform && cap.isNativePlatform() ? cap.Plugins : null;
+  try {
+    const A = window.SIFiles && SIFiles.android();
+    if (A){ if (await A.save(name, blob)) toast(`Saved in SI Dance Files: ${name}`); return; }
+    if (P && P.Filesystem){ await P.Filesystem.writeFile({path:'SI Dance Files/' + name, data:await blobToB64(blob), directory:'DOCUMENTS', recursive:true}); toast(`Saved in SI Dance Files: ${name}`); }
+  } catch(e){ toast(`Couldn't keep a copy in SI Dance Files: ${e && e.message ? e.message : e}`); }
 }
 // Hands a file to the phone's share sheet (or the browser's), or downloads it.
 async function saveFileOut(blob, file, title){
